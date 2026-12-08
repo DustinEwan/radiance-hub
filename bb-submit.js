@@ -116,6 +116,8 @@ Options:
   --token <pat>        GitHub token (else GITHUB_TOKEN/GH_TOKEN, saved file,
                        'gh auth token', or interactive prompt)
   --remember           save resolved token to ~/.config/radiance-bench/token (0600)
+  --via <url>          submit through a relay worker — no GitHub token or repo
+                       access needed (or env RBB_WORKER_URL); see worker/README.md
   --dry-run            build the record and write it to --out, don't commit
   --out <path>         dry-run output file (default: record.json)
   --list-runs          list local betterbench runs and exit
@@ -233,11 +235,13 @@ async function main(){
   const summary = summarize(json);
 
   // --- auth / identity ---
+  const via = (typeof opt.via === "string" ? opt.via : null) || process.env.RBB_WORKER_URL || "";
   const token = await resolveToken(opt);
   let user = typeof opt.user === "string" ? opt.user : null;
   if (token && !user) { try { const u = await ghFetch(token, "/user"); user = u.login; } catch (_) { user = null; } }
   user = user || "anon";
-  if (!token && !opt["dry-run"]) console.error("bb-submit: warning — no token; cannot commit (use --dry-run, or GITHUB_TOKEN / gh auth login)");
+  if (!token && !opt["dry-run"] && !via) console.error("bb-submit: warning — no token; cannot commit directly (use --dry-run, --via <worker-url>, or GITHUB_TOKEN / gh auth login)");
+  if (via && user === "anon") console.error("bb-submit: warning — relay submission attributed to 'anon'; pass --user <login>");
   if (opt.remember && token) {
     try { fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true }); fs.writeFileSync(TOKEN_FILE, token, { mode: 0o600 }); console.error("token saved to " + TOKEN_FILE); }
     catch (e) { console.error("bb-submit: could not save token: " + e.message); }
@@ -272,7 +276,18 @@ async function main(){
     return;
   }
 
-  // --- commit (mirrors the site's submit()) ---
+  // --- commit: relay worker (--via), or direct GitHub API (mirrors the site) ---
+  if (via) {
+    const endpoint = via.replace(/\/+$/, "") + "/submit";
+    let res, j = null;
+    try {
+      res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
+      j = await res.json().catch(() => null);
+    } catch (e) { die("relay request failed: " + e.message); }
+    if (!res.ok || !j || !j.ok) die("relay rejected the record: " + ((j && (j.error || j.message)) || ("HTTP " + res.status)));
+    console.log("\ncommitted ✓  " + (j.url || endpoint));
+    return;
+  }
   const repo = (typeof opt.repo === "string" ? opt.repo : null) || process.env.RBB_REPO || "";
   if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) die("--repo owner/name (or env RBB_REPO) is required to commit — or use --dry-run");
   if (!token) die("no GitHub token: set GITHUB_TOKEN/GH_TOKEN, use --token, or 'gh auth login'");

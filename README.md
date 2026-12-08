@@ -22,9 +22,11 @@ is trusted-user material, kept in your browser, and only ever sent to `api.githu
 - Tick **"remember on this device"** to keep it in **`localStorage`** instead.
 - Your GitHub username is cached for convenience; the token never is.
 
-If you'd rather not hand out tokens at all, the alternative is a tiny **Cloudflare
-Worker relay** that holds the commit logic server-side and lets the page post without a
-PAT. Not built here — say the word and it's a 40-line worker.
+If you'd rather not hand out tokens at all, use the **Cloudflare Worker relay** in
+[`worker/`](worker/): it holds one narrow, repo-scoped commit token server-side, so
+submitters need no PAT, no collaborator invite, no GitHub access at all. Deploy:
+`npx wrangler deploy` + `npx wrangler secret put GITHUB_TOKEN` — see
+[`worker/README.md`](worker/README.md).
 
 ## How it works
 
@@ -34,7 +36,9 @@ PAT. Not built here — say the word and it's a 40-line worker.
   (per-category decode / TTFT / update percentiles, tok/update, ±IQR, CV, the weighted
   combined decode t/s, plus the full concurrency and prefill sweeps), embeds them and
   your YAML in a JSON record, and **commits it** to `data/<ts>-<user>.json` via the
-  Contents API. No token? Use **Download JSON** and attach the file to a PR/issue instead.
+  Contents API. With a relay URL (Relay field, or `?worker=<url>`), the page posts to
+  the worker instead — no token needed. No token and no relay? Use **Download JSON**
+  and attach the file to a PR/issue instead.
 - **Browse** — the page lists `data/*.json` through `git/trees?recursive=1`, fetches each
   record (cached in the browser), and renders a **sortable table**. Filter by model,
   quant, Radiance version, cards (TP), system RAM, GPU, free text, and min decode/prefill
@@ -63,6 +67,9 @@ Zero dependencies, node ≥ 18.
 # latest run + config → commit to owner/repo
 RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --version 0.4.2
 
+# via the relay worker — no token, no repo access (env RBB_WORKER_URL also works)
+./bb-submit.js results.json --yaml radiance.yaml --user octocat --via https://….workers.dev
+
 # explicit file, preview only (no token/repo needed)
 ./bb-submit.js ~/.betterbench/runs/20261122-091114-localcoder/results.json --dry-run
 
@@ -70,6 +77,9 @@ RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --v
 ./bb-submit.js --list-runs
 ```
 
+- **`--via <worker-url>`**: submit through a relay worker (or set `RBB_WORKER_URL`) —
+  no GitHub token or repo access needed; pass `--user <login>` for attribution.
+  See [`worker/README.md`](worker/README.md).
 - **Token** resolution order: `--token` → `GITHUB_TOKEN`/`GH_TOKEN` →
   `~/.config/radiance-bench/token` (saved with `--remember`, mode 0600) →
   `gh auth token` → interactive prompt.
@@ -136,7 +146,9 @@ shape.
   works for a *public* repo via `raw.githubusercontent.com` (60 req/h per IP); the page
   caches records in the browser.
 - **Trust model** — there is no auth. Anyone with the repo's write access (or a valid
-  token) can commit. Records are trusted user input; don't treat them as verified.
+  token) can commit; with a deployed relay, anyone with the worker URL can submit (the
+  worker holds the token, rate-limits per IP, validates record shape). Records are
+  trusted user input; don't treat them as verified.
 - **Moderation** — deleting a submission = deleting its `data/*.json` file (a commit).
   Anyone can edit their own via the GitHub web UI.
 - **Fidelity** — `summarize()` reproduces `betterbench report` numbers exactly:
