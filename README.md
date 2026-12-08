@@ -53,6 +53,36 @@ PAT. Not built here — say the word and it's a 40-line worker.
 The first submission creates `data/` automatically. You can pre-create it with a
 `.gitkeep` if you like.
 
+## CLI submission
+
+`bb-submit.js` does the same job as the site from a terminal — gather a BetterBench run
+plus (optionally) a Radiance YAML and commit the record into the data repo.
+Zero dependencies, node ≥ 18.
+
+```sh
+# latest run + config → commit to owner/repo
+RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --version 0.4.2
+
+# explicit file, preview only (no token/repo needed)
+./bb-submit.js ~/.betterbench/runs/20261122-091114-localcoder/results.json --dry-run
+
+# what runs exist locally?
+./bb-submit.js --list-runs
+```
+
+- **Token** resolution order: `--token` → `GITHUB_TOKEN`/`GH_TOKEN` →
+  `~/.config/radiance-bench/token` (saved with `--remember`, mode 0600) →
+  `gh auth token` → interactive prompt.
+- **Identity**: resolved from the token via `/user`; override with `--user`.
+- **Fields**: `--model --quant --version --cards --ram --gpu --notes`; model/quant/cards
+  autofill from `--yaml`. The raw `rocm_smi` product string is ugly — `--gpu "2× R9700"`
+  keeps the leaderboard tidy.
+- **`--dry-run`** writes the record JSON (`--out`, default `record.json`) without needing
+  a token or repo.
+- Metric logic is a verbatim copy of `index.html` — CLI and site records are
+  byte-identical for identical input. If you change `summarize`/`extractConfig` there,
+  mirror it here.
+
 ## Make a token
 
 The page's **How to make one** link opens GitHub's token form **pre-filled** for this
