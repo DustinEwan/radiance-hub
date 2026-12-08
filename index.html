@@ -59,16 +59,27 @@
   .spacer{flex:1}
   a{color:var(--acc)}
   .pill{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:11px;color:var(--dim);margin-left:6px}
+  .agentcta{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:linear-gradient(135deg,#132f4c,#161b22);border:1px solid var(--acc);border-radius:8px;padding:14px 16px;margin-bottom:20px}
+  .agentcta .t{font-size:14px;max-width:820px}
+  a.btn{display:inline-block;background:var(--acc);color:#06131f;border-radius:6px;padding:9px 16px;font-weight:700;text-decoration:none;white-space:nowrap}
+  a.btn:hover{filter:brightness(1.12)}
 </style>
 </head>
 <body>
 <header>
   <h1>Radiance bench tracker</h1>
-  <span class="sub">community Radiance &times; BetterBench results &middot; repo: <span id="repoName">…</span> &middot; <a href="agent-instructions.md">agent instructions</a></span>
+  <span class="sub">community Radiance &times; BetterBench results &middot; repo: <span id="repoName">…</span></span>
   <span class="spacer"></span>
   <span id="ghStatus" class="badge">not connected</span>
 </header>
 <main>
+
+  <div class="agentcta">
+    <div class="t"><b>🤖 Run your benchmark with an AI agent</b> — the radiance-bench skill finds your
+    running Radiance server, collects config + system stats, runs BetterBench, and submits your
+    result to this leaderboard. One skill install, then it's hands-off.</div>
+    <a class="btn" href="agent-instructions.md">Install the skill →</a>
+  </div>
 
   <div class="panel" id="connectPanel">
     <h2>1 · Connect GitHub</h2>
