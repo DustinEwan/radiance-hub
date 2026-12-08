@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radiance × BetterBench results</title>
+<style>
+:root { --bg:#111418; --panel:#1a1f26; --line:#2c343e; --tx:#d7dde4; --dim:#8a94a0; --hi:#59a8ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui, sans-serif; }
+main { max-width:1200px; margin:0 auto; padding:16px; }
+h1 { font-size:20px; margin:8px 0 2px; }
+h2 { font-size:16px; margin:18px 0 8px; }
+.sub { color:var(--dim); margin-bottom:16px; }
+a { color:var(--hi); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
+label { display:block; margin:8px 0 2px; color:var(--dim); font-size:12px; }
+input[type=text], textarea { width:100%; background:#0d1013; color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+textarea { font-family:ui-monospace,monospace; min-height:70px; }
+button { background:#234; color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; }
+button:hover { border-color:var(--hi); }
+button:disabled { opacity:.4; cursor:default; }
+button.primary { background:#1c4d80; border-color:#2a6db3; }
+.row { display:flex; gap:12px; flex-wrap:wrap; }
+.row > * { flex:1 1 220px; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:right; white-space:nowrap; }
+th:first-child, td:first-child { text-align:left; }
+th { color:var(--dim); font-weight:600; cursor:pointer; user-select:none; }
+th.nosort { cursor:default; }
+tr:hover td { background:#20262e; }
+.mut { color:var(--dim); }
+.small { font-size:12px; }
+pre.yaml { background:#0d1013; border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; max-height:400px; font-size:12px; }
+details summary { cursor:pointer; color:var(--hi); margin:6px 0; }
+.err { color:#ff7b72; white-space:pre-wrap; }
+.ok-note { color:#7ee787; }
+.pill { display:inline-block; border:1px solid var(--line); border-radius:10px; padding:0 8px; font-size:11px; color:var(--dim); }
+#preview table { margin-top:6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Radiance × BetterBench results</h1>
+<div class="sub">Community-submitted Radiance configs + BetterBench runs. Stored as GitHub issues in
+<a id="repoLink" href="#" target="_blank" rel="noopener"></a> — trusted, no auth.</div>
+
+<div class="panel" id="submitPanel">
+<h2 style="margin-top:0">Submit a result</h2>
+<div class="row">
+  <div><label>Your username (saved in this browser)</label><input type="text" id="fUser" autocomplete="username"></div>
+  <div><label>Model (auto-filled from results.json)</label><input type="text" id="fModel"></div>
+  <div><label>Quant (auto-filled if recorded)</label><input type="text" id="fQuant" placeholder="e.g. IQ4R-V4 + DFlash2"></div>
+</div>
+<div class="row">
+  <div><label>BetterBench results.json</label><input type="file" id="fResults" accept=".json,application/json"></div>
+  <div><label>Radiance config YAML (optional)</label><input type="file" id="fYaml" accept=".yaml,.yml,text/yaml,text/plain"></div>
+</div>
+<label>…or paste the Radiance YAML here (overrides the file)</label>
+<textarea id="fYamlText" placeholder="model: ..."></textarea>
+<label>Notes (optional)</label>
+<input type="text" id="fNotes" placeholder="e.g. 2x R9700 TP2, all_vram">
+<div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+  <button class="primary" id="btnSubmit" disabled>Open GitHub issue →</button>
+  <button id="btnDownload" disabled>Download body (.md) fallback</button>
+  <span id="submitMsg" class="small"></span>
+</div>
+<div id="preview"></div>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0">Results <span class="pill" id="countPill"></span></h2>
+<div id="listMsg" class="small mut">Loading…</div>
+<div style="overflow-x:auto"><table id="tbl"></table></div>
+<div id="compareArea"></div>
+</div>
+</main>
+
+<script>
+"use strict";
+// ---- config -------------------------------------------------------------
+// EDIT: your GitHub repo (owner/name). Override per-visit with ?repo=owner/name
+const CFG = { repo: "OWNER/REPO", label: "bb-result" };
+const qsRepo = new URLSearchParams(location.search).get("repo");
+if (qsRepo) CFG.repo = qsRepo;
+
+const WEIGHTS = { code:.3, reasoning:.2, prose:.15, json:.15, file_edit:.1, summarization:.1 };
+
+// ---- stats --------------------------------------------------------------
+function pct(a, p) {
+  if (!a || !a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  const i = (s.length - 1) * p / 100, lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+const med = a => pct(a, 50);
+const nums = a => a.filter(x => x != null && isFinite(x));
+function fmt(x, d = 1) { return x == null ? "—" : (+x).toFixed(d); }
+
+// ---- summarize a results.json into the compact issue record -------------
+function summarize(j) {
+  if (!j.single_stream) throw new Error("not a BetterBench results.json (no single_stream)");
+  const cats = {};
+  for (const [c, runs] of Object.entries(j.single_stream)) {
+    const ok = runs.filter(r => r.ok);
+    const dec = nums(ok.map(r => r.decode_tps));
+    const mean = dec.reduce((a, b) => a + b, 0) / (dec.length || 1);
+    const sd = Math.sqrt(dec.reduce((a, b) => a + (b - mean) ** 2, 0) / (dec.length || 1));
+    const ttfa = nums(ok.map(r => r.ttfa_ms).filter(x => x > 0));
+    const shares = ok.map(r => {
+      const t = (r.reasoning_tokens_est || 0) + (r.answer_tokens_est || 0);
+      return t ? r.reasoning_tokens_est / t : null;
+    }).filter(x => x != null);
+    cats[c] = {
+      n: ok.length,
+      ttft50: pct(nums(ok.map(r => r.ttft_ms)), 50),
+      ttft99: pct(nums(ok.map(r => r.ttft_ms)), 99),
+      upd50: pct(nums(ok.map(r => med(r.update_gaps_ms || []))), 50),
+      upd99: pct(nums(ok.map(r => med(r.update_gaps_ms || []))), 99),
+      tokupd: med(nums(ok.map(r => r.tokens_per_update))),
+      dec50: med(dec), decIQR: pct(dec, 75) != null ? pct(dec, 75) - pct(dec, 25) : null,
+      decCV: mean ? 100 * sd / mean : null,
+      ttfa50: ttfa.length >= 5 ? pct(ttfa, 50) : null,
+      reason: shares.length ? Math.round(100 * med(shares)) : null,
+      noAns: ok.filter(r => !r.answer_chars).length,
+    };
+  }
+  // combined weighted decode median (same weights as betterbench report)
+  const pool = [];
+  for (const [c, w] of Object.entries(WEIGHTS))
+    for (const r of (j.single_stream[c] || []))
+      if (r.ok && r.decode_tps != null) pool.push([r.decode_tps, w]);
+  pool.sort((a, b) => a[0] - b[0]);
+  const tot = pool.reduce((a, [, w]) => a + w, 0);
+  let acc = 0, comb = null;
+  for (const [v, w] of pool) { acc += w; if (acc >= tot / 2) { comb = v; break; } }
+
+  const gpu = [...new Set(((j.env && j.env.gpu && j.env.gpu.rocm_smi_productname) || [])
+    .map(s => (s.split(",")[1] || "").trim()).filter(Boolean))].join(", ");
+
+  return {
+    v: 1,
+    user: null, model: (j.env && j.env.model) || "", quant: (j.env && j.env.notes && j.env.notes.quant) || "",
+    notes: "", gpu, host: (j.env && j.env.host) || "",
+    bb: (j.betterbench_version) || "", ts: (j.env && j.env.timestamp) || "",
+    cats,
+    combined: {
+      dec50: comb,
+      ttft50: pct(nums(Object.values(j.single_stream).flat().filter(r => r.ok).map(r => r.ttft_ms)), 50),
+      upd99: pct(nums(Object.values(j.single_stream).flat().filter(r => r.ok)
+        .map(r => med(r.update_gaps_ms || []))), 99),
+      tokupd: med(nums(Object.values(j.single_stream).flat().filter(r => r.ok).map(r => r.tokens_per_update))),
+    },
+    conc: (j.concurrency || []).map(e => ({
+      level: e.level, ok: e.ok, requests: e.requests, agg: e.aggregate_tps,
+      ttft50: pct(nums(e.ttft_ms), 50), ttft99: pct(nums(e.ttft_ms), 99),
+      dec50: med(nums(e.decode_tps)),
+    })),
+    pre: (j.prefill || []).map(e => ({
+      depth: e.target_depth, ptok: med(nums(e.prompt_tokens)),
+      ttft50: pct(nums(e.ttft_ms), 50), pp50: med(nums(e.pp_tps)),
+    })),
+    yaml: "",
+  };
+}
+
+// ---- submit form ----------------------------------------------------------
+const $ = id => document.getElementById(id);
+$("fUser").value = localStorage.getItem("bb-user") || "";
+$("fUser").addEventListener("input", () => localStorage.setItem("bb-user", $("fUser").value.trim()));
+$("repoLink").textContent = CFG.repo;
+$("repoLink").href = "https://github.com/" + CFG.repo;
+
+let pending = null; // { record, issueTitle, issueBody }
+
+function readFile(input) {
+  return new Promise((res, rej) => {
+    const f = input.files[0];
+    if (!f) return res(null);
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsText(f);
+  });
+}
+
+async function onResultsPicked() {
+  const msg = $("submitMsg"); msg.className = "small"; msg.textContent = "";
+  pending = null; $("btnSubmit").disabled = $("btnDownload").disabled = true; $("preview").innerHTML = "";
+  try {
+    const txt = await readFile($("fResults"));
+    if (!txt) return;
+    const rec = summarize(JSON.parse(txt));
+    if (!$("fModel").value) $("fModel").value = rec.model;
+    if (!$("fQuant").value) $("fQuant").value = rec.quant;
+    pending = rec;
+    renderPreview(rec);
+    refreshSubmitBtn();
+  } catch (e) {
+    msg.className = "err"; msg.textContent = "Bad results.json: " + e.message;
+  }
+}
+$("fResults").addEventListener("change", onResultsPicked);
+
+function buildSubmission() {
+  if (!pending) return null;
+  const rec = { ...pending };
+  rec.user = $("fUser").value.trim() || "anonymous";
+  rec.model = $("fModel").value.trim() || rec.model;
+  rec.quant = $("fQuant").value.trim();
+  rec.notes = $("fNotes").value.trim();
+  rec.yaml = $("fYamlText").value.trim();
+  const title = `[bb] ${rec.model}${rec.quant ? " · " + rec.quant : ""} · ${rec.user}`;
+  const body = "Radiance × BetterBench submission (posted by the Radiance bench site — edit or delete freely)\n\n" +
+    "```json\n" + JSON.stringify(rec, null, 1) + "\n```\n";
+  return { rec, title, body };
+}
+function refreshSubmitBtn() {
+  const ok = pending && $("fUser").value.trim();
+  $("btnSubmit").disabled = $("btnDownload").disabled = !ok;
+  if (!ok && pending) $("submitMsg").textContent = "enter a username first";
+}
+["fUser", "fModel", "fQuant"].forEach(id => $(id).addEventListener("input", refreshSubmitBtn));
+
+$("fYaml").addEventListener("change", async () => {
+  const t = await readFile($("fYaml"));
+  if (t != null) $("fYamlText").value = t;
+});
+
+$("btnSubmit").addEventListener("click", () => {
+  const s = buildSubmission();
+  if (!s) return;
+  localStorage.setItem("bb-user", s.rec.user);
+  const url = `https://github.com/${CFG.repo}/issues/new?labels=${encodeURIComponent(CFG.label)}` +
+    `&title=${encodeURIComponent(s.title)}&body=${encodeURIComponent(s.body)}`;
+  if (url.length > 60000) {
+    $("submitMsg").className = "err";
+    $("submitMsg").textContent = "body too long for a pre-filled URL — use the .md fallback";
+    return;
+  }
+  window.open(url, "_blank");
+  $("submitMsg").className = "ok-note small";
+  $("submitMsg").textContent = "review the issue on GitHub, then post it. Reload this page after.";
+});
+
+$("btnDownload").addEventListener("click", () => {
+  const s = buildSubmission(); if (!s) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([s.body], { type: "text/markdown" }));
+  a.download = "bb-submission.md";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function renderPreview(rec) {
+  let h = "<h2>Parsed — preview</h2><table><tr><th></th><th>value</th></tr>" +
+    row("model", rec.model) + row("quant", rec.quant || "—") + row("host", rec.host) +
+    row("gpu", rec.gpu || "—") + row("run date", rec.ts) +
+    row("combined decode t/s", fmt(rec.combined.dec50)) +
+    row("TTFT p50 (ms)", fmt(rec.combined.ttft50)) +
+    row("update p99 (ms)", fmt(rec.combined.upd99)) + "</table>";
+  function row(k, v) { return `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`; }
+  $("preview").innerHTML = h;
+}
+
+// ---- list + compare -------------------------------------------------------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let records = [];   // { issue, rec }
+let sortKey = "ts", sortDir = -1;
+const selected = new Set();
+
+const COLS = [
+  { k: "ts",    label: "date",    get: r => r.rec.ts,          fmt: v => v ? v.slice(0, 10) : "—" },
+  { k: "user",  label: "user",    get: r => r.rec.user },
+  { k: "model", label: "model",   get: r => r.rec.model },
+  { k: "quant", label: "quant",   get: r => r.rec.quant },
+  { k: "gpu",   label: "gpu",     get: r => r.rec.gpu },
+  { k: "dec",   label: "dec t/s", get: r => r.rec.combined.dec50, fmt: v => fmt(v) },
+  { k: "ttft",  label: "TTFT p50", get: r => r.rec.combined.ttft50, fmt: v => fmt(v) },
+  { k: "upd99", label: "upd p99", get: r => r.rec.combined.upd99,  fmt: v => fmt(v) },
+  { k: "tok",   label: "tok/upd", get: r => r.rec.combined.tokupd, fmt: v => fmt(v, 2) },
+  { k: "conc",  label: "peak conc t/s", get: r => Math.max(0, ...(r.rec.conc || []).map(c => c.agg || 0)), fmt: v => v ? fmt(v) : "—" },
+  { k: "pp",    label: "PP t/s", get: r => Math.max(0, ...(r.rec.pre || []).map(c => c.pp50 || 0)), fmt: v => v ? fmt(v, 0) : "—" },
+];
+
+async function loadRecords() {
+  const cacheKey = "bb-cache-" + CFG.repo, TTL = 5 * 60 * 1000;
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    if (cached && Date.now() - cached.t < TTL) return render(cached.items);
+  } catch {}
+  const url = `https://api.github.com/repos/${CFG.repo}/issues?labels=${encodeURIComponent(CFG.label)}&state=all&per_page=100&sort=created&direction=desc`;
+  const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+  if (!res.ok) throw new Error(res.status === 403 || res.status === 429
+    ? "GitHub API rate limit hit (60 req/h per IP unauthenticated). Wait or pass ?token= *** (read-only, public repo)."
+    : `GitHub API error ${res.status}`);
+  const issues = (await res.json()).filter(i => !i.pull_request);
+  const items = [];
+  for (const i of issues) {
+    const m = i.body && i.body.match(/```json\n([\s\S]*?)\n```/);
+    if (!m) continue;
+    try {
+      const rec = JSON.parse(m[1]);
+      if (rec && rec.v === 1) items.push({ num: i.number, title: i.title, html_url: i.html_url, created: i.created_at, rec });
+    } catch {}
+  }
+  try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), items })); } catch {}
+  return render(items);
+}
+
+function render(items) {
+  records = items;
+  $("listMsg").textContent = records.length ? "" : "No submissions yet — or the label/repo isn't set up. See README.";
+  $("countPill").textContent = records.length + " result" + (records.length === 1 ? "" : "s");
+  drawTable();
+}
+
+function drawTable() {
+  const cols = [{ k: "sel", label: "", nosort: true }, ...COLS];
+  const sorted = [...records].sort((a, b) => {
+    const c = COLS.find(x => x.k === sortKey); if (!c) return 0;
+    const va = c.get(a), vb = c.get(b);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1; if (vb == null) return -1;
+    return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb))) * sortDir;
+  });
+  let h = "<tr>" + cols.map(c =>
+    `<th class="${c.nosort ? "nosort" : ""}" data-k="${c.k}">${esc(c.label)}${c.k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  for (const r of sorted) {
+    h += `<tr class="main" data-num="${r.num}" style="cursor:pointer">` + cols.map(c => {
+      if (c.k === "sel") return `<td><input type="checkbox" data-num="${r.num}" ${selected.has(r.num) ? "checked" : ""}></td>`;
+      const v = c.get(r);
+      return `<td>${esc(c.fmt ? c.fmt(v) : (v == null || v === "" ? "—" : v))}</td>`;
+    }).join("") + "</tr>";
+    h += `<tr class="detail" data-num="${r.num}" style="display:none"><td colspan="${cols.length}" style="padding:10px 14px"></td></tr>`;
+  }
+  const tbl = $("tbl");
+  tbl.innerHTML = h;
+  tbl.querySelectorAll("th:not(.nosort)").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = -1; }
+    drawTable();
+  }));
+  tbl.querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
+    const n = +cb.dataset.num;
+    if (cb.checked) { selected.add(n); if (selected.size > 3) { selected.delete(cb.checked && n); cb.checked = false; $("listMsg").textContent = "compare up to 3"; } }
+    else selected.delete(n);
+    drawCompare();
+  }));
+  tbl.querySelectorAll("tr.main").forEach(tr => tr.addEventListener("click", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "A") return;
+    toggleDetail(+tr.dataset.num);
+  }));
+  drawCompare();
+}
+
+function toggleDetail(num) {
+  const tbl = $("tbl");
+  const main = tbl.querySelector(`tr.main[data-num="${num}"]`);
+  const det = tbl.querySelector(`tr.detail[data-num="${num}"]`);
+  const td = det.firstElementChild;
+  if (det.style.display !== "none") { td.innerHTML = ""; det.style.display = "none"; return; }
+  const r = records.find(x => x.num === num);
+  td.innerHTML = detailHtml(r);
+  det.style.display = "";
+  det.onclick = e => e.stopPropagation();
+}
+
+function detailHtml(r) {
+  const rec = r.rec;
+  let h = `<div class="small mut">issue <a href="${esc(r.html_url)}" target="_blank" rel="noopener">#${r.num}</a>` +
+    (rec.host ? " · host " + esc(rec.host) : "") + (rec.bb ? " · betterbench " + esc(rec.bb) : "") +
+    (rec.notes ? " · " + esc(rec.notes) : "") + "</div>";
+  h += "<h2>Per-category (single stream)</h2><table><tr><th>cat</th><th>n</th><th>dec t/s med</th><th>±IQR</th><th>CV</th><th>TTFT p50</th><th>update p50</th><th>update p99</th><th>tok/upd</th><th>TTFA p50</th><th>reason %</th><th>no answer</th></tr>";
+  for (const [c, s] of Object.entries(rec.cats)) {
+    h += `<tr><td>${esc(c)}</td><td>${s.n}</td><td>${fmt(s.dec50)}</td><td>${fmt(s.decIQR)}</td><td>${fmt(s.decCV)}%</td><td>${fmt(s.ttft50)}</td><td>${fmt(s.upd50)}</td><td>${fmt(s.upd99)}</td><td>${fmt(s.tokupd, 2)}</td><td>${fmt(s.ttfa50)}</td><td>${s.reason == null ? "—" : s.reason + "%"}</td><td>${s.noAns}</td></tr>`;
+  }
+  h += "</table>";
+  if (rec.conc && rec.conc.length) {
+    h += "<h2>Concurrency</h2><table><tr><th>level</th><th>ok/req</th><th>agg t/s</th><th>TTFT p50</th><th>TTFT p99</th><th>per-req dec t/s</th></tr>" +
+      rec.conc.map(c => `<tr><td>${c.level}</td><td>${c.ok}/${c.requests}</td><td>${fmt(c.agg)}</td><td>${fmt(c.ttft50)}</td><td>${fmt(c.ttft99)}</td><td>${fmt(c.dec50)}</td></tr>`).join("") + "</table>";
+  }
+  if (rec.pre && rec.pre.length) {
+    h += "<h2>Prefill</h2><table><tr><th>depth</th><th>prompt tok (med)</th><th>TTFT p50</th><th>PP t/s med</th></tr>" +
+      rec.pre.map(c => `<tr><td>${c.depth}</td><td>${fmt(c.ptok, 0)}</td><td>${fmt(c.ttft50)}</td><td>${fmt(c.pp50, 0)}</td></tr>`).join("") + "</table>";
+  }
+  if (rec.yaml) h += `<details><summary>Radiance YAML</summary><pre class="yaml">${esc(rec.yaml)}</pre></details>`;
+  return h;
+}
+
+function drawCompare() {
+  const area = $("compareArea");
+  if (selected.size < 2) { area.innerHTML = selected.size === 1 ? '<p class="small mut">select one more to compare</p>' : ""; return; }
+  const rs = records.filter(r => selected.has(r.num));
+  const rows = [
+    ["user", r => r.rec.user], ["model", r => r.rec.model], ["quant", r => r.rec.quant],
+    ["gpu", r => r.rec.gpu], ["host", r => r.rec.host], ["date", r => (r.rec.ts || "").slice(0, 10)],
+    ["combined dec t/s", r => fmt(r.rec.combined.dec50)],
+    ["TTFT p50 (ms)", r => fmt(r.rec.combined.ttft50)],
+    ["update p99 (ms)", r => fmt(r.rec.combined.upd99)],
+    ["tok/update", r => fmt(r.rec.combined.tokupd, 2)],
+    ["peak conc t/s", r => fmt(Math.max(0, ...(r.rec.conc || []).map(c => c.agg || 0)))],
+    ["PP t/s med", r => fmt(Math.max(0, ...(r.rec.pre || []).map(c => c.pp50 || 0)), 0)],
+    ...Object.keys(rs[0].rec.cats || {}).map(c => [c + " dec t/s", r => fmt((r.rec.cats[c] || {}).dec50)]),
+  ];
+  let h = '<h2>Compare</h2><div style="overflow-x:auto"><table><tr><th></th>' +
+    rs.map(r => `<th class="nosort"><a href="${esc(r.html_url)}" target="_blank" rel="noopener">${esc(r.rec.model)} · ${esc(r.rec.user)}</a></th>`).join("") + "</tr>";
+  for (const [label, get] of rows)
+    h += `<tr><td>${esc(label)}</td>` + rs.map(r => `<td>${esc(String(get(r) ?? "—"))}</td>`).join("") + "</tr>";
+  area.innerHTML = h + "</table></div>";
+}
+
+loadRecords().catch(e => { $("listMsg").className = "err small"; $("listMsg").textContent = e.message; });
+</script>
+</body>
+</html>
