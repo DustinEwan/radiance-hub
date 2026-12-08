@@ -76,12 +76,19 @@ e.g. `http://host:PORT/v1`).
 
 ## 3 · Resolve the model's Hugging Face page
 
-- Strip local decorations from the model name (path, `.rad`/`.gguf` suffix, quant
-  tags) to get a base name.
-- Search: `https://huggingface.co/api/models?search=<name>&limit=5`.
-- Show the best candidate page URL to the user and confirm: "is this the right model
-  page?" If nothing matches, ask for the URL. The user may decline — submit without
-  a link if so.
+Link the **quant's** page, not the base model's — the hub records the quant that was
+benchmarked. There is usually no ambiguity:
+
+- The config names the quant: the model filename decorations
+  (`qwen4-35b-a3b-iq4r-v4-df2.rad`) and usually a container/reference in a header
+  comment (`davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4-DFlash2`). Prefer an explicit
+  reference from the config.
+- Otherwise derive it: strip the path and the `.rad`/`.gguf` suffix, keep the quant
+  decorations, and search `https://huggingface.co/api/models?search=<name>&limit=5`
+  with the quant name. Fall back to the base name only if nothing matches.
+- Prefer an exact case-insensitive match. If no quant page exists, fall back to the
+  base model page and say so explicitly.
+- The user may decline the link — submit without one if so.
 
 ## 4 · Collect leaderboard system stats
 
