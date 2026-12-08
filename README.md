@@ -85,22 +85,13 @@ RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --v
 
 ## Make a token
 
-The page's **How to make one** link opens GitHub's token form **pre-filled** for this
-repo — GitHub supports URL-parameter templates for both token types, and the page builds
-the URL from `CFG.repo`:
+The page's **Make a token** link is pre-filled: open it, click **Generate token**, copy,
+paste. That's the whole flow — classic `public_repo` scope, works whether you own the
+repo or are a collaborator on it.
 
-- **Fine-grained** — for a repo you or your org own: token name, description, resource
-  owner (`target_name`), 90-day expiry and **Contents: write** are preset. You only pick
-  *Only select repositories* → the data repo, then **Generate token**. (Repo selection
-  itself has no URL parameter — that one click is manual.)
-- **Classic** — for a repo owned by someone else (you're a collaborator): **`public_repo`**
-  is pre-checked. Use `repo` instead if the data repo is private.
+<https://github.com/settings/tokens/new?scopes=public_repo&description=radiance-hub+submit+token>
 
-Manual equivalents:
-<https://github.com/settings/personal-access-tokens/new?contents=write&expires_in=90> ·
-<https://github.com/settings/tokens/new?scopes=public_repo>
-
-Paste the token into the page's token box. It is stored only in your browser (see above).
+The token is stored only in your browser (LocalStorage; optional "remember" checkbox).
 
 ## Record schema (`v: 2`)
 

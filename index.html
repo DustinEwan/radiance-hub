@@ -72,9 +72,9 @@
 
   <div class="panel" id="connectPanel">
     <h2>1 · Connect GitHub</h2>
-    <p class="hint">Submissions commit straight into the data repo as you, using <b>your own</b> GitHub token — kept in this browser only, never sent anywhere except <code>api.github.com</code>. A static page can't mint tokens for you (GitHub's token endpoint blocks browsers), so paste a personal access token with <b>Contents: read/write</b> on the repo (fine-grained) or <code>public_repo</code> scope (classic). <a href="#" id="tokHelp">How to make one</a>.</p>
+    <p class="hint">Commits go into the data repo as you, with <b>your own</b> GitHub token — stored only in this browser. <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=radiance-hub+submit+token" target="_blank" rel="noopener">Make a token</a> (pre-filled) → <b>Generate token</b> → copy → paste below.</p>
     <div id="patBox" class="row" style="margin-top:8px;display:none">
-      <div style="flex:3"><label>Personal access token</label><input type="password" id="patInput" placeholder="github_pat_… or ghp_…" autocomplete="off"></div>
+      <div style="flex:3"><label>Personal access token</label><input type="password" id="patInput" placeholder="ghp_…" autocomplete="off"></div>
       <div style="flex:0 0 auto;align-self:end"><label class="hint"><input type="checkbox" id="remember"> remember on this device</label></div>
       <div style="flex:0 0 auto;align-self:end"><button id="btnConn">Connect</button></div>
     </div>
@@ -82,10 +82,6 @@
       <button id="btnConnect" class="ghost">Connect GitHub</button>
       <button id="btnDisc" class="warn" style="display:none">Disconnect</button>
       <span id="connMsg" class="msg"></span>
-    </div>
-    <div id="tokHelpBox" style="display:none;margin-top:8px" class="hint">
-      <p style="margin:4px 0"><b>Fine-grained</b> — repo you (or your org) owns: <a id="patFine" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">open pre-filled token page</a>. Name, description, owner, 90-day expiry and <b>Contents: write</b> come preset — you only pick <i>Only select repositories</i> → the data repo, then <b>Generate token</b>.</p>
-      <p style="margin:4px 0"><b>Classic</b> — repo owned by someone else (you're a collaborator): <a id="patClassic" href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">open pre-filled classic page</a> with <code>public_repo</code> pre-checked. Swap to <code>repo</code> only if the data repo is private.</p>
     </div>
   </div>
 
@@ -277,7 +273,6 @@ function setMsg(sel, text, cls){ const el=$(sel); el.textContent=text||""; el.cl
 
 // ===================== auth (PAT in browser) =====================
 $("#btnConnect").onclick = () => { $("#patBox").style.display="flex"; $("#patInput").focus(); };
-$("#tokHelp").onclick = e => { e.preventDefault(); $("#tokHelpBox").style.display="block"; };
 $("#btnConn").onclick = connect;
 $("#btnDisc").onclick = disconnect;
 
@@ -583,20 +578,8 @@ function drawCompare(){
 // ===================== wiring + init =====================
 FILTER_IDS.forEach(sel=>{ const el=$(sel); el.addEventListener("input",applyFilters); el.addEventListener("change",applyFilters); });
 $("#btnReset").onclick=()=>{ FILTER_IDS.forEach(s=>$(s).value=""); applyFilters(); };
-function refreshPatLinks(){
-  const owner=(CFG.repo||"").split("/")[0]||"";
-  const real=owner&&owner.toUpperCase()!=="OWNER";
-  const desc="radiance-hub: submit Radiance × BetterBench results"+(real?" to "+CFG.repo:"");
-  const fg=new URLSearchParams({name:"radiance-bench submit",description:desc,expires_in:"90",contents:"write"});
-  if(real) fg.set("target_name",owner);
-  const cl=new URLSearchParams({scopes:"public_repo",description:desc});
-  const a1=$("#patFine"), a2=$("#patClassic");
-  if(a1) a1.href="https://github.com/settings/personal-access-tokens/new?"+fg.toString();
-  if(a2) a2.href="https://github.com/settings/tokens/new?"+cl.toString();
-}
 (function init(){
   $("#repoName").textContent=CFG.repo;
-  refreshPatLinks();
   updateGhStatus();
   loadRecords();
 })();

@@ -171,7 +171,7 @@ function latestRun(){
 function promptToken(){
   return new Promise(res => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question("GitHub token (echoed to terminal; see the site's 'How to make one' for a pre-filled link): ", t => { rl.close(); res((t || "").trim() || null); });
+    rl.question("GitHub token (echoed to terminal; pre-filled link: https://github.com/settings/tokens/new?scopes=public_repo): ", t => { rl.close(); res((t || "").trim() || null); });
   });
 }
 
