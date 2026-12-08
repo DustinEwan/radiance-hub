@@ -55,13 +55,22 @@ The first submission creates `data/` automatically. You can pre-create it with a
 
 ## Make a token
 
-- **Fine-grained** (recommended): <https://github.com/settings/personal-access-tokens/new>
-  → *Repository access:* **Only select repositories** → pick the data repo →
-  *Permissions* → **Contents: Read and write**.
-- **Classic**: <https://github.com/settings/tokens/new> → check **`public_repo`**
-  (public repo) or **`repo`** (private).
+The page's **How to make one** link opens GitHub's token form **pre-filled** for this
+repo — GitHub supports URL-parameter templates for both token types, and the page builds
+the URL from `CFG.repo`:
 
-Paste it into the page's token box. It is stored only in your browser (see above).
+- **Fine-grained** — for a repo you or your org own: token name, description, resource
+  owner (`target_name`), 90-day expiry and **Contents: write** are preset. You only pick
+  *Only select repositories* → the data repo, then **Generate token**. (Repo selection
+  itself has no URL parameter — that one click is manual.)
+- **Classic** — for a repo owned by someone else (you're a collaborator): **`public_repo`**
+  is pre-checked. Use `repo` instead if the data repo is private.
+
+Manual equivalents:
+<https://github.com/settings/personal-access-tokens/new?contents=write&expires_in=90> ·
+<https://github.com/settings/tokens/new?scopes=public_repo>
+
+Paste the token into the page's token box. It is stored only in your browser (see above).
 
 ## Record schema (`v: 2`)
 

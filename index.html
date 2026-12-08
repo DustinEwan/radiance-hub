@@ -84,7 +84,8 @@
       <span id="connMsg" class="msg"></span>
     </div>
     <div id="tokHelpBox" style="display:none;margin-top:8px" class="hint">
-      Fine-grained: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → Repository access: <i>Only select repositories</i> → pick the data repo → Permissions → <b>Contents: Read and write</b>. Classic: <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a> → check <code>public_repo</code> (public repo) or <code>repo</code> (private).
+      <p style="margin:4px 0"><b>Fine-grained</b> — repo you (or your org) owns: <a id="patFine" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">open pre-filled token page</a>. Name, description, owner, 90-day expiry and <b>Contents: write</b> come preset — you only pick <i>Only select repositories</i> → the data repo, then <b>Generate token</b>.</p>
+      <p style="margin:4px 0"><b>Classic</b> — repo owned by someone else (you're a collaborator): <a id="patClassic" href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">open pre-filled classic page</a> with <code>public_repo</code> pre-checked. Swap to <code>repo</code> only if the data repo is private.</p>
     </div>
   </div>
 
@@ -582,8 +583,20 @@ function drawCompare(){
 // ===================== wiring + init =====================
 FILTER_IDS.forEach(sel=>{ const el=$(sel); el.addEventListener("input",applyFilters); el.addEventListener("change",applyFilters); });
 $("#btnReset").onclick=()=>{ FILTER_IDS.forEach(s=>$(s).value=""); applyFilters(); };
+function refreshPatLinks(){
+  const owner=(CFG.repo||"").split("/")[0]||"";
+  const real=owner&&owner.toUpperCase()!=="OWNER";
+  const desc="radiance-bench-site: submit Radiance × BetterBench results"+(real?" to "+CFG.repo:"");
+  const fg=new URLSearchParams({name:"radiance-bench submit",description:desc,expires_in:"90",contents:"write"});
+  if(real) fg.set("target_name",owner);
+  const cl=new URLSearchParams({scopes:"public_repo",description:desc});
+  const a1=$("#patFine"), a2=$("#patClassic");
+  if(a1) a1.href="https://github.com/settings/personal-access-tokens/new?"+fg.toString();
+  if(a2) a2.href="https://github.com/settings/tokens/new?"+cl.toString();
+}
 (function init(){
   $("#repoName").textContent=CFG.repo;
+  refreshPatLinks();
   updateGhStatus();
   loadRecords();
 })();
