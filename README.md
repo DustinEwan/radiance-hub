@@ -83,6 +83,14 @@ RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --v
   byte-identical for identical input. If you change `summarize`/`extractConfig` there,
   mirror it here.
 
+## Agent skill
+
+[`agent-instructions.md`](agent-instructions.md) (also linked in the page header)
+installs the **radiance-bench** agent skill for any harness: detect a running Radiance
+server, resolve its active config + Hugging Face model page, collect the system stats
+the hub records, benchmark with BetterBench **in total silence**, and submit via
+`bb-submit.js`.
+
 ## Make a token
 
 The page's **Make a token** link is pre-filled: open it, click **Generate token**, copy,
