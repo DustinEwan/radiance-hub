@@ -3,414 +3,590 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radiance × BetterBench results</title>
+<title>Radiance bench tracker</title>
 <style>
-:root { --bg:#111418; --panel:#1a1f26; --line:#2c343e; --tx:#d7dde4; --dim:#8a94a0; --hi:#59a8ff; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.45 system-ui, sans-serif; }
-main { max-width:1200px; margin:0 auto; padding:16px; }
-h1 { font-size:20px; margin:8px 0 2px; }
-h2 { font-size:16px; margin:18px 0 8px; }
-.sub { color:var(--dim); margin-bottom:16px; }
-a { color:var(--hi); }
-.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
-label { display:block; margin:8px 0 2px; color:var(--dim); font-size:12px; }
-input[type=text], textarea { width:100%; background:#0d1013; color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
-textarea { font-family:ui-monospace,monospace; min-height:70px; }
-button { background:#234; color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; }
-button:hover { border-color:var(--hi); }
-button:disabled { opacity:.4; cursor:default; }
-button.primary { background:#1c4d80; border-color:#2a6db3; }
-.row { display:flex; gap:12px; flex-wrap:wrap; }
-.row > * { flex:1 1 220px; }
-table { border-collapse:collapse; width:100%; font-size:13px; }
-th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:right; white-space:nowrap; }
-th:first-child, td:first-child { text-align:left; }
-th { color:var(--dim); font-weight:600; cursor:pointer; user-select:none; }
-th.nosort { cursor:default; }
-tr:hover td { background:#20262e; }
-.mut { color:var(--dim); }
-.small { font-size:12px; }
-pre.yaml { background:#0d1013; border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; max-height:400px; font-size:12px; }
-details summary { cursor:pointer; color:var(--hi); margin:6px 0; }
-.err { color:#ff7b72; white-space:pre-wrap; }
-.ok-note { color:#7ee787; }
-.pill { display:inline-block; border:1px solid var(--line); border-radius:10px; padding:0 8px; font-size:11px; color:var(--dim); }
-#preview table { margin-top:6px; }
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#c9d1d9; --dim:#8b949e;
+    --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149; --chip:#21262d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+  header h1{font-size:18px;margin:0}
+  header .sub{color:var(--dim);font-size:13px}
+  main{padding:20px 24px;max-width:1400px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+  .panel h2{font-size:15px;margin:0 0 12px}
+  label{display:block;color:var(--dim);font-size:12px;margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=number],select{width:100%;padding:7px 9px;background:var(--chip);border:1px solid var(--line);border-radius:6px;color:var(--txt);font:inherit}
+  input[type=file]{color:var(--txt)}
+  button{background:var(--acc);color:#06131f;border:0;border-radius:6px;padding:8px 14px;font-weight:600;cursor:pointer;font:inherit}
+  button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+  button.warn{background:transparent;color:var(--err);border:1px solid var(--err)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row > div{flex:1;min-width:140px}
+  .hint{color:var(--dim);font-size:12px}
+  .msg{margin-top:10px;font-size:13px}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--err)}
+  code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
+  .badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+  .badge.on{color:var(--ok);border-color:var(--ok)}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  th{color:var(--dim);font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:hover td{background:#1c2129;cursor:pointer}
+  tr.sel td{background:#132f4c}
+  td.wrap{white-space:normal;max-width:340px}
+  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+  .filters .full{grid-column:1/-1}
+  .tblwrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+  .detail{display:none;margin-top:12px}
+  .detail.open{display:block}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 16px;margin:8px 0}
+  .kv div{font-size:13px}
+  .kv b{color:var(--dim);font-weight:600}
+  pre{background:#0a0e14;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px;max-height:300px}
+  .catgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+  .cat{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:10px}
+  .cat h4{margin:0 0 6px;font-size:13px}
+  .cat .m{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+  .cat .m b{color:var(--txt)}
+  .cmpwrap{overflow:auto}
+  .cmpwrap table th:first-child{min-width:160px}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .spacer{flex:1}
+  a{color:var(--acc)}
+  .pill{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:11px;color:var(--dim);margin-left:6px}
 </style>
 </head>
 <body>
+<header>
+  <h1>Radiance bench tracker</h1>
+  <span class="sub">community Radiance &times; BetterBench results &middot; repo: <span id="repoName">…</span></span>
+  <span class="spacer"></span>
+  <span id="ghStatus" class="badge">not connected</span>
+</header>
 <main>
-<h1>Radiance × BetterBench results</h1>
-<div class="sub">Community-submitted Radiance configs + BetterBench runs. Stored as GitHub issues in
-<a id="repoLink" href="#" target="_blank" rel="noopener"></a> — trusted, no auth.</div>
 
-<div class="panel" id="submitPanel">
-<h2 style="margin-top:0">Submit a result</h2>
-<div class="row">
-  <div><label>Your username (saved in this browser)</label><input type="text" id="fUser" autocomplete="username"></div>
-  <div><label>Model (auto-filled from results.json)</label><input type="text" id="fModel"></div>
-  <div><label>Quant (auto-filled if recorded)</label><input type="text" id="fQuant" placeholder="e.g. IQ4R-V4 + DFlash2"></div>
-</div>
-<div class="row">
-  <div><label>BetterBench results.json</label><input type="file" id="fResults" accept=".json,application/json"></div>
-  <div><label>Radiance config YAML (optional)</label><input type="file" id="fYaml" accept=".yaml,.yml,text/yaml,text/plain"></div>
-</div>
-<label>…or paste the Radiance YAML here (overrides the file)</label>
-<textarea id="fYamlText" placeholder="model: ..."></textarea>
-<label>Notes (optional)</label>
-<input type="text" id="fNotes" placeholder="e.g. 2x R9700 TP2, all_vram">
-<div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
-  <button class="primary" id="btnSubmit" disabled>Open GitHub issue →</button>
-  <button id="btnDownload" disabled>Download body (.md) fallback</button>
-  <span id="submitMsg" class="small"></span>
-</div>
-<div id="preview"></div>
-</div>
+  <div class="panel" id="connectPanel">
+    <h2>1 · Connect GitHub</h2>
+    <p class="hint">Submissions commit straight into the data repo as you, using <b>your own</b> GitHub token — kept in this browser only, never sent anywhere except <code>api.github.com</code>. A static page can't mint tokens for you (GitHub's token endpoint blocks browsers), so paste a personal access token with <b>Contents: read/write</b> on the repo (fine-grained) or <code>public_repo</code> scope (classic). <a href="#" id="tokHelp">How to make one</a>.</p>
+    <div id="patBox" class="row" style="margin-top:8px;display:none">
+      <div style="flex:3"><label>Personal access token</label><input type="password" id="patInput" placeholder="github_pat_… or ghp_…" autocomplete="off"></div>
+      <div style="flex:0 0 auto;align-self:end"><label class="hint"><input type="checkbox" id="remember"> remember on this device</label></div>
+      <div style="flex:0 0 auto;align-self:end"><button id="btnConn">Connect</button></div>
+    </div>
+    <div class="toolbar" style="margin-top:10px">
+      <button id="btnConnect" class="ghost">Connect GitHub</button>
+      <button id="btnDisc" class="warn" style="display:none">Disconnect</button>
+      <span id="connMsg" class="msg"></span>
+    </div>
+    <div id="tokHelpBox" style="display:none;margin-top:8px" class="hint">
+      Fine-grained: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → Repository access: <i>Only select repositories</i> → pick the data repo → Permissions → <b>Contents: Read and write</b>. Classic: <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a> → check <code>public_repo</code> (public repo) or <code>repo</code> (private).
+    </div>
+  </div>
 
-<div class="panel">
-<h2 style="margin-top:0">Results <span class="pill" id="countPill"></span></h2>
-<div id="listMsg" class="small mut">Loading…</div>
-<div style="overflow-x:auto"><table id="tbl"></table></div>
-<div id="compareArea"></div>
-</div>
+  <div class="panel">
+    <h2>2 · Submit a result</h2>
+    <div class="row">
+      <div><label>results.json <span class="hint">(BetterBench run)</span></label><input type="file" id="fResults" accept=".json,application/json"></div>
+      <div><label>radiance YAML <span class="hint">(optional, autofills)</span></label><input type="file" id="fYaml" accept=".yaml,.yml,text/yaml"></div>
+    </div>
+    <div class="toolbar"><button id="btnParse">Parse files</button><span id="parseMsg" class="msg"></span></div>
+    <div id="preview"></div>
+    <div class="row">
+      <div><label>Your GitHub username</label><input type="text" id="fUser" placeholder="auto-filled when connected"></div>
+      <div><label>Model</label><input type="text" id="fModel" placeholder="e.g. Qwen3-Coder-30B"></div>
+      <div><label>Quant</label><input type="text" id="fQuant" placeholder="e.g. IQ4X"></div>
+    </div>
+    <div class="row">
+      <div><label>Radiance version</label><input type="text" id="fVer" placeholder="e.g. 0.3.1 / git sha"></div>
+      <div><label>Cards (TP)</label><input type="number" id="fCards" min="1" placeholder="auto from tp:"></div>
+      <div><label>System RAM (GiB)</label><input type="number" id="fRam" min="0" step="0.5" placeholder="e.g. 128"></div>
+    </div>
+    <div class="row">
+      <div><label>GPU</label><input type="text" id="fGpu" placeholder="auto from results"></div>
+      <div style="flex:2"><label>Notes</label><input type="text" id="fNotes" placeholder="anything useful"></div>
+    </div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="btnSubmit" disabled>Commit to repo</button>
+      <button id="btnDl" class="ghost" disabled>Download JSON (manual upload)</button>
+      <span id="submitMsg" class="msg"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>3 · Browse &amp; compare</h2>
+    <div class="filters">
+      <div class="full"><label>Search</label><input type="text" id="fltSearch" placeholder="model, quant, user, gpu, host, version, notes…"></div>
+      <div><label>Model</label><select id="fltModel"><option value="">all</option></select></div>
+      <div><label>Quant</label><select id="fltQuant"><option value="">all</option></select></div>
+      <div><label>Radiance ver.</label><select id="fltVer"><option value="">all</option></select></div>
+      <div><label>Cards</label><select id="fltCards"><option value="">all</option></select></div>
+      <div><label>System RAM</label><select id="fltRam"><option value="">all</option></select></div>
+      <div><label>GPU</label><select id="fltGpu"><option value="">all</option></select></div>
+      <div><label>Min decode t/s</label><input type="number" id="fltMinDec" placeholder="0"></div>
+      <div><label>Min prefill t/s</label><input type="number" id="fltMinPP" placeholder="0"></div>
+    </div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="btnReset" class="ghost">Reset filters</button>
+      <span class="spacer"></span>
+      <span class="hint" id="cnt">loading…</span>
+    </div>
+    <div class="tblwrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    <div id="detail" class="detail"></div>
+    <div class="toolbar" style="margin-top:12px">
+      <span class="hint">click a row to expand · tick <b>cmp</b> to compare (up to 3)</span>
+      <span class="spacer"></span>
+      <button id="btnCmp" class="ghost" disabled>Compare selected</button>
+    </div>
+    <div id="cmp" class="cmpwrap"></div>
+  </div>
+
 </main>
-
 <script>
 "use strict";
-// ---- config -------------------------------------------------------------
-// EDIT: your GitHub repo (owner/name). Override per-visit with ?repo=owner/name
-const CFG = { repo: "OWNER/REPO", label: "bb-result" };
-const qsRepo = new URLSearchParams(location.search).get("repo");
-if (qsRepo) CFG.repo = qsRepo;
+// ===================== config =====================
+const Q = new URLSearchParams(location.search);
+const CFG = {
+  repo: Q.get("repo") || "OWNER/REPO",
+  branch: Q.get("branch") || "main",
+  dataDir: "data",
+};
+const TOKEN_KEY = "bb_gh_token";
+const USER_KEY  = "bb_gh_user";
+
+// ===================== state =====================
+let parsed = null;          // { json, summary, yamlText, cfg }
+let records = [];           // all loaded records
+let filtered = [];          // after filter + sort
+let sortKey = "ts", sortDir = -1;
+const selected = new Set(); // compare selection (record _id)
+
+// ===================== helpers =====================
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isNum = x => typeof x === "number" && isFinite(x);
+const nums = a => (a||[]).filter(isNum);
+const fmt = (x,d=1) => isNum(x) ? (+x).toFixed(d) : "—";
+function srt(a){ return nums(a).slice().sort((x,y)=>x-y); }
+function pctl(a,q){ const s=srt(a); if(!s.length) return null; const pos=(s.length-1)*q/100, lo=Math.floor(pos), hi=Math.ceil(pos); return s[lo]+(pos-lo)*(s[hi]-s[lo]); }
+function pctlF(a,q){ const s=srt(a); if(!s.length) return null; return s[Math.min(s.length-1, Math.floor(q/100*(s.length-1)))]; }
+const median = a => pctl(a,50);
+const pct = (a,p) => pctl(a,p);
+function mean(a){ const s=nums(a); return s.length? s.reduce((x,y)=>x+y,0)/s.length : null; }
+function cvPct(a){ const s=nums(a); if(s.length<2) return null; const m=mean(s); const v=s.reduce((x,y)=>x+(y-m)*(y-m),0)/(s.length-1); return m? Math.sqrt(v)/m*100 : null; }
 
 const WEIGHTS = { code:.3, reasoning:.2, prose:.15, json:.15, file_edit:.1, summarization:.1 };
 
-// ---- stats --------------------------------------------------------------
-function pct(a, p) {
-  if (!a || !a.length) return null;
-  const s = [...a].sort((x, y) => x - y);
-  const i = (s.length - 1) * p / 100, lo = Math.floor(i), hi = Math.ceil(i);
-  return s[lo] + (s[hi] - s[lo]) * (i - lo);
-}
-const med = a => pct(a, 50);
-const nums = a => a.filter(x => x != null && isFinite(x));
-function fmt(x, d = 1) { return x == null ? "—" : (+x).toFixed(d); }
-
-// ---- summarize a results.json into the compact issue record -------------
-function summarize(j) {
-  if (!j.single_stream) throw new Error("not a BetterBench results.json (no single_stream)");
+// ===================== summarize results.json =====================
+function summarize(j){
+  const env = j.env || {};
+  const gpuArr = (env.gpu && env.gpu.rocm_smi_productname) || [];
+  const gpu = gpuArr.length ? gpuArr.join(", ") : "";
+  const gpuVendor = (env.gpu && env.gpu.vendor) || "";
   const cats = {};
-  for (const [c, runs] of Object.entries(j.single_stream)) {
-    const ok = runs.filter(r => r.ok);
-    const dec = nums(ok.map(r => r.decode_tps));
-    const mean = dec.reduce((a, b) => a + b, 0) / (dec.length || 1);
-    const sd = Math.sqrt(dec.reduce((a, b) => a + (b - mean) ** 2, 0) / (dec.length || 1));
-    const ttfa = nums(ok.map(r => r.ttfa_ms).filter(x => x > 0));
-    const shares = ok.map(r => {
-      const t = (r.reasoning_tokens_est || 0) + (r.answer_tokens_est || 0);
-      return t ? r.reasoning_tokens_est / t : null;
-    }).filter(x => x != null);
-    cats[c] = {
-      n: ok.length,
-      ttft50: pct(nums(ok.map(r => r.ttft_ms)), 50),
-      ttft99: pct(nums(ok.map(r => r.ttft_ms)), 99),
-      upd50: pct(nums(ok.map(r => med(r.update_gaps_ms || []))), 50),
-      upd99: pct(nums(ok.map(r => med(r.update_gaps_ms || []))), 99),
-      tokupd: med(nums(ok.map(r => r.tokens_per_update))),
-      dec50: med(dec), decIQR: pct(dec, 75) != null ? pct(dec, 75) - pct(dec, 25) : null,
-      decCV: mean ? 100 * sd / mean : null,
-      ttfa50: ttfa.length >= 5 ? pct(ttfa, 50) : null,
-      reason: shares.length ? Math.round(100 * med(shares)) : null,
-      noAns: ok.filter(r => !r.answer_chars).length,
-    };
+  let wsum=0, wdec=0, wttft=0, wupd=0, wtok=0;
+  for(const c in (j.single_stream||{})){
+    const smp=(j.single_stream[c]||[]).filter(s=>s.ok);
+    if(!smp.length) continue;
+    const ttft=smp.map(s=>s.ttft_ms);
+    const gaps=smp.flatMap(s=>s.update_gaps_ms||[]);
+    const dec=smp.map(s=>s.decode_tps);
+    const totTok=smp.reduce((x,s)=>x+(s.completion_tokens||0),0);
+    const totUpd=smp.reduce((x,s)=>x+((s.update_gaps_ms?s.update_gaps_ms.length:0)+1),0);
+    const d75=pctl(dec,75), d25=pctl(dec,25);
+    cats[c]={ n:smp.length, ttft50:median(ttft), ttft99:pctl(ttft,99),
+      upd50:median(gaps), upd99:pctl(gaps,99), tokupd: totUpd? totTok/totUpd : null,
+      dec50:median(dec), decIQR:(d75!=null&&d25!=null)? d75-d25 : null, decCV:cvPct(dec) };
+    const w=WEIGHTS[c]||0;
+    if(w){ wsum+=w; const o=cats[c];
+      if(isNum(o.dec50))wdec+=w*o.dec50; if(isNum(o.ttft50))wttft+=w*o.ttft50;
+      if(isNum(o.upd99))wupd+=w*o.upd99; if(isNum(o.tokupd))wtok+=w*o.tokupd; }
   }
-  // combined weighted decode median (same weights as betterbench report)
-  const pool = [];
-  for (const [c, w] of Object.entries(WEIGHTS))
-    for (const r of (j.single_stream[c] || []))
-      if (r.ok && r.decode_tps != null) pool.push([r.decode_tps, w]);
-  pool.sort((a, b) => a[0] - b[0]);
-  const tot = pool.reduce((a, [, w]) => a + w, 0);
-  let acc = 0, comb = null;
-  for (const [v, w] of pool) { acc += w; if (acc >= tot / 2) { comb = v; break; } }
-
-  const gpu = [...new Set(((j.env && j.env.gpu && j.env.gpu.rocm_smi_productname) || [])
-    .map(s => (s.split(",")[1] || "").trim()).filter(Boolean))].join(", ");
-
+  const pre=(j.prefill||[]).map(p=>({ depth:p.target_depth, pp1:pctlF(p.pp_tps,1), pp50:median(p.pp_tps),
+    pp99:pctl(p.pp_tps,99), ttft50:median(p.ttft_ms), promptMed:median(p.prompt_tokens), n:(p.pp_tps||[]).length }));
+  let pp50=null, ppDepth=null;
+  if(pre.length){ const mn=pre.reduce((m,p)=>(p.depth!=null&&(m==null||p.depth<m.depth))?p:m,null); if(mn){ pp50=mn.pp50; ppDepth=mn.depth; } }
+  const conc=(j.concurrency||[]).map(a=>({ level:a.level, ok:a.ok, req:a.requests, agg:a.aggregate_tps,
+    ttft50:median(a.ttft_ms), ttft99:pctl(a.ttft_ms,99), dec:median(a.decode_tps) }));
+  const combined={ dec50: wsum? wdec/wsum : null, ttft50: wsum? wttft/wsum : null,
+    upd99: wsum? wupd/wsum : null, tokupd: wsum? wtok/wsum : null, pp50, ppDepth };
   return {
-    v: 1,
-    user: null, model: (j.env && j.env.model) || "", quant: (j.env && j.env.notes && j.env.notes.quant) || "",
-    notes: "", gpu, host: (j.env && j.env.host) || "",
-    bb: (j.betterbench_version) || "", ts: (j.env && j.env.timestamp) || "",
-    cats,
-    combined: {
-      dec50: comb,
-      ttft50: pct(nums(Object.values(j.single_stream).flat().filter(r => r.ok).map(r => r.ttft_ms)), 50),
-      upd99: pct(nums(Object.values(j.single_stream).flat().filter(r => r.ok)
-        .map(r => med(r.update_gaps_ms || []))), 99),
-      tokupd: med(nums(Object.values(j.single_stream).flat().filter(r => r.ok).map(r => r.tokens_per_update))),
-    },
-    conc: (j.concurrency || []).map(e => ({
-      level: e.level, ok: e.ok, requests: e.requests, agg: e.aggregate_tps,
-      ttft50: pct(nums(e.ttft_ms), 50), ttft99: pct(nums(e.ttft_ms), 99),
-      dec50: med(nums(e.decode_tps)),
-    })),
-    pre: (j.prefill || []).map(e => ({
-      depth: e.target_depth, ptok: med(nums(e.prompt_tokens)),
-      ttft50: pct(nums(e.ttft_ms), 50), pp50: med(nums(e.pp_tps)),
-    })),
-    yaml: "",
+    gpu, gpuVendor, host:env.host||null, bb:j.betterbench_version||null,
+    ts:env.timestamp||null, notes:(env.notes&&Object.keys(env.notes).length)?JSON.stringify(env.notes):"",
+    cats, combined, conc, pre,
   };
 }
 
-// ---- submit form ----------------------------------------------------------
-const $ = id => document.getElementById(id);
-$("fUser").value = localStorage.getItem("bb-user") || "";
-$("fUser").addEventListener("input", () => localStorage.setItem("bb-user", $("fUser").value.trim()));
-$("repoLink").textContent = CFG.repo;
-$("repoLink").href = "https://github.com/" + CFG.repo;
+// ===================== radiance YAML mini-parser =====================
+function quantHeuristic(p){
+  const m = String(p||"").match(/(iq[0-9][a-z0-9_-]*|f16|f32|bf16|q[0-9][a-z0-9_-]*)/i);
+  return m ? m[0].toUpperCase() : null;
+}
+function extractConfig(text){
+  if(!text) return {};
+  const g = re => { const m = String(text).match(re); return m ? m[1].trim() : null; };
+  const modelPath = g(/^\s*model:\s*(.+)$/m);
+  let model=null;
+  if(modelPath){ model = modelPath.split("/").pop().replace(/\.(rad|gguf|safetensors)$/i,""); }
+  const tp = parseInt(g(/^\s*tp:\s*(\d+)/m),10);
+  return {
+    modelPath, model,
+    quant: quantHeuristic(modelPath),
+    cards: isNum(tp)? tp : null,
+    placement: g(/^\s*placement:\s*(\S+)/m),
+    kvDtype: g(/^\s*kv-cache-dtype:\s*(\S+)/m),
+    maxModelLen: parseInt(g(/^\s*max-model-len:\s*(\d+)/m),10)||null,
+    maxNumSeqs: parseInt(g(/^\s*max-num-seqs:\s*(\d+)/m),10)||null,
+    tpWire: g(/^\s*tp-wire:\s*(\S+)/m),
+    hostPoolMiB: parseInt(g(/^\s*host-pool-mib:\s*(\d+)/m),10)||null,
+    ngramPlacement: g(/^\s*ngram-placement:\s*(\S+)/m),
+    hostMib: parseInt(g(/^\s*host-mib:\s*(\d+)/m),10)||null,
+  };
+}
 
-let pending = null; // { record, issueTitle, issueBody }
+// ===================== github api =====================
+function getToken(){ return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY); }
+function setToken(t, remember){
+  sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
+  (remember? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
+}
+function clearToken(){ sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); }
 
-function readFile(input) {
-  return new Promise((res, rej) => {
-    const f = input.files[0];
-    if (!f) return res(null);
-    const r = new FileReader();
-    r.onload = () => res(r.result);
-    r.onerror = () => rej(r.error);
-    r.readAsText(f);
+async function ghFetch(path, opts={}){
+  const t = getToken();
+  const headers = { "Accept":"application/vnd.github+json", "X-GitHub-Api-Version":"2022-11-28", ...(opts.headers||{}) };
+  if(t) headers["Authorization"] = "Bearer " + t;
+  const res = await fetch("https://api.github.com" + path, { ...opts, headers });
+  if(!res.ok){ let e=null; try{ e=await res.json(); }catch(_){}
+    const err = new Error((e&&e.message)||("HTTP "+res.status)); err.status=res.status; throw err; }
+  if(res.status===204) return null;
+  return res.json();
+}
+function b64utf8(s){
+  const bytes=new TextEncoder().encode(s); let bin=""; const CH=0x8000;
+  for(let i=0;i<bytes.length;i+=CH) bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+CH));
+  return btoa(bin);
+}
+// ===================== messages =====================
+function setMsg(sel, text, cls){ const el=$(sel); el.textContent=text||""; el.className="msg "+(cls||""); }
+
+// ===================== auth (PAT in browser) =====================
+$("#btnConnect").onclick = () => { $("#patBox").style.display="flex"; $("#patInput").focus(); };
+$("#tokHelp").onclick = e => { e.preventDefault(); $("#tokHelpBox").style.display="block"; };
+$("#btnConn").onclick = connect;
+$("#btnDisc").onclick = disconnect;
+
+async function connect(){
+  const t = $("#patInput").value.trim();
+  if(!t){ setMsg("#connMsg","Paste a token first","err"); return; }
+  setMsg("#connMsg","Validating…","");
+  try{
+    const res = await fetch("https://api.github.com/user", { headers:{ "Authorization":"Bearer "+t, "Accept":"application/vnd.github+json" } });
+    if(!res.ok) throw new Error("token rejected (HTTP "+res.status+")");
+    const u = await res.json();
+    setToken(t, $("#remember").checked);
+    localStorage.setItem(USER_KEY, u.login);
+    $("#patInput").value=""; $("#patBox").style.display="none";
+    setMsg("#connMsg",""); updateGhStatus(); loadRecords();
+  }catch(e){ setMsg("#connMsg","Connect failed: "+e.message,"err"); }
+}
+function disconnect(){ clearToken(); localStorage.removeItem(USER_KEY); updateGhStatus(); }
+function updateGhStatus(){
+  const t=getToken(), u=localStorage.getItem(USER_KEY);
+  const el=$("#ghStatus");
+  if(t && u){ el.textContent="connected: "+u; el.className="badge on"; $("#btnConnect").style.display="none"; $("#btnDisc").style.display=""; }
+  else { el.textContent="not connected"; el.className="badge"; $("#btnConnect").style.display=""; $("#btnDisc").style.display="none"; }
+  if(u && !$("#fUser").value) $("#fUser").value=u;
+}
+
+// ===================== parse files =====================
+$("#btnParse").onclick = async () => {
+  const rFile = $("#fResults").files[0];
+  const yFile = $("#fYaml").files[0];
+  if(!rFile){ setMsg("#parseMsg","Pick a results.json first","err"); return; }
+  try{
+    const json = JSON.parse(await rFile.text());
+    let yamlText=null; if(yFile) yamlText = await yFile.text();
+    const summary = summarize(json);
+    const cfg = extractConfig(yamlText);
+    parsed = { json, summary, yamlText, cfg };
+    if(cfg.model && !$("#fModel").value) $("#fModel").value=cfg.model;
+    if(cfg.quant && !$("#fQuant").value) $("#fQuant").value=cfg.quant;
+    if(cfg.cards && !$("#fCards").value) $("#fCards").value=cfg.cards;
+    if(summary.gpu && !$("#fGpu").value) $("#fGpu").value=summary.gpu;
+    if(!$("#fUser").value) $("#fUser").value = localStorage.getItem(USER_KEY)||"";
+    renderPreview();
+    setMsg("#parseMsg","Parsed "+Object.keys(summary.cats).length+" categories.","ok");
+    $("#btnSubmit").disabled=false; $("#btnDl").disabled=false;
+  }catch(e){ setMsg("#parseMsg","Parse failed: "+e.message,"err"); }
+};
+
+function kv(k,v){ return "<div><b>"+esc(k)+"</b><br>"+esc(v)+"</div>"; }
+function renderPreview(){
+  const s=parsed.summary;
+  let h = "<h4 style='margin:10px 0 4px'>Preview</h4><div class='kv'>";
+  h += kv("decode t/s (weighted)", fmt(s.combined.dec50));
+  h += kv("TTFT p50 ms", fmt(s.combined.ttft50,0));
+  h += kv("upd p99 ms", fmt(s.combined.upd99,0));
+  h += kv("tokens/update", fmt(s.combined.tokupd));
+  h += kv("prefill p50 t/s", fmt(s.combined.pp50,0));
+  h += "</div><div class='catgrid'>";
+  for(const c in s.cats){ const o=s.cats[c];
+    h += "<div class='cat'><h4>"+esc(c)+"</h4><div class='m'><span>decode</span><b>"+fmt(o.dec50)+" t/s</b></div><div class='m'><span>TTFT</span><b>"+fmt(o.ttft50,0)+" ms</b></div></div>";
+  }
+  h += "</div>";
+  $("#preview").innerHTML=h;
+}
+
+// ===================== build record + submit =====================
+function buildRecord(){
+  const s=parsed.summary, cfg=parsed.cfg;
+  return {
+    v:2,
+    user: $("#fUser").value.trim() || localStorage.getItem(USER_KEY) || "anon",
+    model: $("#fModel").value.trim(),
+    quant: $("#fQuant").value.trim(),
+    radVersion: $("#fVer").value.trim(),
+    cards: parseInt($("#fCards").value,10)||null,
+    ramGiB: parseFloat($("#fRam").value)||null,
+    gpu: $("#fGpu").value.trim(),
+    gpuVendor: s.gpuVendor||null,
+    host: s.host, notes: $("#fNotes").value.trim(),
+    bb: s.bb, ts: s.ts,
+    cfg: { placement:cfg.placement, kvDtype:cfg.kvDtype, maxModelLen:cfg.maxModelLen, maxNumSeqs:cfg.maxNumSeqs,
+      tpWire:cfg.tpWire, hostPoolMiB:cfg.hostPoolMiB, ngramPlacement:cfg.ngramPlacement, hostMib:cfg.hostMib },
+    cats:s.cats, combined:s.combined, conc:s.conc, pre:s.pre,
+    yaml: parsed.yamlText||null,
+  };
+}
+
+$("#btnSubmit").onclick = submit;
+async function submit(){
+  if(!parsed){ setMsg("#submitMsg","Parse files first","err"); return; }
+  if(!getToken()){ setMsg("#submitMsg","Connect GitHub first (or use Download JSON)","err"); return; }
+  const rec=buildRecord();
+  const fname = CFG.dataDir + "/" + Date.now() + "-" + rec.user.replace(/[^a-zA-Z0-9_-]/g,"") + ".json";
+  setMsg("#submitMsg","Committing…","");
+  try{
+    await ghFetch("/repos/"+CFG.repo+"/contents/"+fname, {
+      method:"PUT", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ message:"bb: "+rec.user+" "+(rec.model||"model")+" ("+(rec.quant||"?")+")", content:b64utf8(JSON.stringify(rec,null,1)), branch:CFG.branch }),
+    });
+    setMsg("#submitMsg","Committed ✓ reloading…","ok");
+    selected.clear(); await loadRecords(); render();
+  }catch(e){ setMsg("#submitMsg","Commit failed: "+e.message,"err"); }
+}
+
+$("#btnDl").onclick = () => {
+  if(!parsed) return;
+  const rec=buildRecord();
+  const blob=new Blob([JSON.stringify(rec,null,1)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=(rec.model||"radiance-bench").replace(/[^a-zA-Z0-9_-]/g,"_")+"-"+Date.now()+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+// ===================== load records =====================
+function b64ToUtf8(b64){ const bin=atob(String(b64).replace(/\n/g,"")); const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0)); return new TextDecoder().decode(bytes); }
+async function fetchRecord(p){
+  const ck="bbrec:"+CFG.repo+":"+p.sha;
+  try{ const c=localStorage.getItem(ck); if(c) return JSON.parse(c); }catch(_){}
+  let rec=null;
+  try{
+    const r=await fetch("https://raw.githubusercontent.com/"+CFG.repo+"/"+CFG.branch+"/"+encodeURI(p.path));
+    if(r.ok) rec=JSON.parse(await r.text());
+  }catch(_){}
+  if(!rec && getToken()){
+    try{ const j=await ghFetch("/repos/"+CFG.repo+"/contents/"+encodeURI(p.path)+"?ref="+CFG.branch); rec=JSON.parse(b64ToUtf8(j.content)); }catch(_){}
+  }
+  if(rec){ try{ localStorage.setItem(ck, JSON.stringify(rec)); }catch(_){} }
+  return rec;
+}
+async function loadRecords(){
+  $("#cnt").textContent="loading…";
+  try{
+    const tree=await ghFetch("/repos/"+CFG.repo+"/git/trees/"+CFG.branch+"?recursive=1");
+    const paths=(tree.tree||[]).filter(t=>t.type==="blob" && t.path.startsWith(CFG.dataDir+"/") && t.path.endsWith(".json")).map(t=>({path:t.path,sha:t.sha}));
+    const out=[];
+    for(const p of paths){
+      const rec=await fetchRecord(p);
+      if(rec){ rec._id=p.path; rec._sha=p.sha; out.push(rec); }
+    }
+    records=out;
+    buildFilterOptions();
+    applyFilters();
+  }catch(e){
+    $("#cnt").textContent="load failed: "+e.message+" (set repo via ?repo=OWNER/REPO)";
+  }
+}
+
+// ===================== filters =====================
+function shortGpu(gpu){
+  if(!gpu) return "";
+  const parts=String(gpu).split(",").map(s=>s.trim()).filter(Boolean);
+  const pref=parts.find(p=>/radeon|rtx|geforce|mi[0-9]|apple|nvidia|arc/i.test(p) && !/^card\d+$/i.test(p) && !/^gfx\d+/i.test(p));
+  return pref || parts[parts.length-1] || gpu;
+}
+function distinctVals(vals){ return [...new Set(vals.filter(v=>v!=null && v!==""))].map(String).sort(); }
+function fillSelect(sel, vals, labelFn){
+  const el=$(sel); const cur=el.value;
+  el.innerHTML='<option value="">all</option>'+distinctVals(vals).map(v=>'<option value="'+esc(v)+'">'+esc(labelFn?labelFn(v):v)+'</option>').join("");
+  if(cur) el.value=cur;
+}
+function buildFilterOptions(){
+  fillSelect("#fltModel", records.map(r=>r.model));
+  fillSelect("#fltQuant", records.map(r=>r.quant));
+  fillSelect("#fltVer",   records.map(r=>r.radVersion));
+  fillSelect("#fltCards", records.map(r=>r.cards), v=>v+(+v>1?" cards":" card"));
+  fillSelect("#fltRam",   records.map(r=>r.ramGiB), v=>v+" GiB");
+  fillSelect("#fltGpu",   records.map(r=>shortGpu(r.gpu)));
+}
+const FILTER_IDS=["#fltSearch","#fltModel","#fltQuant","#fltVer","#fltCards","#fltRam","#fltGpu","#fltMinDec","#fltMinPP"];
+function applyFilters(){
+  const q=$("#fltSearch").value.trim().toLowerCase();
+  const fm=$("#fltModel").value, fq=$("#fltQuant").value, fv=$("#fltVer").value, fc=$("#fltCards").value, fr=$("#fltRam").value, fg=$("#fltGpu").value;
+  const minDec=parseFloat($("#fltMinDec").value), minPP=parseFloat($("#fltMinPP").value);
+  filtered=records.filter(r=>{
+    if(fm && (r.model||"")!==fm) return false;
+    if(fq && (r.quant||"")!==fq) return false;
+    if(fv && (r.radVersion||"")!==fv) return false;
+    if(fc && String(r.cards)!==fc) return false;
+    if(fr && String(r.ramGiB)!==fr) return false;
+    if(fg && shortGpu(r.gpu)!==fg) return false;
+    if(isNum(minDec) && !(r.combined && r.combined.dec50>=minDec)) return false;
+    if(isNum(minPP) && !(r.combined && r.combined.pp50>=minPP)) return false;
+    if(q){ const hay=[r.user,r.model,r.quant,r.radVersion,r.gpu,r.host,r.notes].join(" ").toLowerCase(); if(!hay.includes(q)) return false; }
+    return true;
+  });
+  sortRecords();
+  render();
+}
+function sortKeyGet(r,k){
+  switch(k){
+    case "ts": return r.ts||"";
+    case "dec": return r.combined? r.combined.dec50 : null;
+    case "pp": return r.combined? r.combined.pp50 : null;
+    case "ttft": return r.combined? r.combined.ttft50 : null;
+    case "upd99": return r.combined? r.combined.upd99 : null;
+    case "tok": return r.combined? r.combined.tokupd : null;
+    case "conc": return (r.conc&&r.conc.length)? Math.max.apply(null,nums(r.conc.map(c=>c.agg))) : null;
+    case "cards": return r.cards;
+    case "ramGiB": return r.ramGiB;
+    default: return r[k]!=null? r[k] : "";
+  }
+}
+function sortRecords(){
+  filtered.sort((a,b)=>{
+    let x=sortKeyGet(a,sortKey), y=sortKeyGet(b,sortKey);
+    if(isNum(x)&&isNum(y)) return (x-y)*sortDir;
+    return String(x==null?"":x).localeCompare(String(y==null?"":y))*sortDir;
   });
 }
-
-async function onResultsPicked() {
-  const msg = $("submitMsg"); msg.className = "small"; msg.textContent = "";
-  pending = null; $("btnSubmit").disabled = $("btnDownload").disabled = true; $("preview").innerHTML = "";
-  try {
-    const txt = await readFile($("fResults"));
-    if (!txt) return;
-    const rec = summarize(JSON.parse(txt));
-    if (!$("fModel").value) $("fModel").value = rec.model;
-    if (!$("fQuant").value) $("fQuant").value = rec.quant;
-    pending = rec;
-    renderPreview(rec);
-    refreshSubmitBtn();
-  } catch (e) {
-    msg.className = "err"; msg.textContent = "Bad results.json: " + e.message;
-  }
-}
-$("fResults").addEventListener("change", onResultsPicked);
-
-function buildSubmission() {
-  if (!pending) return null;
-  const rec = { ...pending };
-  rec.user = $("fUser").value.trim() || "anonymous";
-  rec.model = $("fModel").value.trim() || rec.model;
-  rec.quant = $("fQuant").value.trim();
-  rec.notes = $("fNotes").value.trim();
-  rec.yaml = $("fYamlText").value.trim();
-  const title = `[bb] ${rec.model}${rec.quant ? " · " + rec.quant : ""} · ${rec.user}`;
-  const body = "Radiance × BetterBench submission (posted by the Radiance bench site — edit or delete freely)\n\n" +
-    "```json\n" + JSON.stringify(rec, null, 1) + "\n```\n";
-  return { rec, title, body };
-}
-function refreshSubmitBtn() {
-  const ok = pending && $("fUser").value.trim();
-  $("btnSubmit").disabled = $("btnDownload").disabled = !ok;
-  if (!ok && pending) $("submitMsg").textContent = "enter a username first";
-}
-["fUser", "fModel", "fQuant"].forEach(id => $(id).addEventListener("input", refreshSubmitBtn));
-
-$("fYaml").addEventListener("change", async () => {
-  const t = await readFile($("fYaml"));
-  if (t != null) $("fYamlText").value = t;
-});
-
-$("btnSubmit").addEventListener("click", () => {
-  const s = buildSubmission();
-  if (!s) return;
-  localStorage.setItem("bb-user", s.rec.user);
-  const url = `https://github.com/${CFG.repo}/issues/new?labels=${encodeURIComponent(CFG.label)}` +
-    `&title=${encodeURIComponent(s.title)}&body=${encodeURIComponent(s.body)}`;
-  if (url.length > 60000) {
-    $("submitMsg").className = "err";
-    $("submitMsg").textContent = "body too long for a pre-filled URL — use the .md fallback";
-    return;
-  }
-  window.open(url, "_blank");
-  $("submitMsg").className = "ok-note small";
-  $("submitMsg").textContent = "review the issue on GitHub, then post it. Reload this page after.";
-});
-
-$("btnDownload").addEventListener("click", () => {
-  const s = buildSubmission(); if (!s) return;
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([s.body], { type: "text/markdown" }));
-  a.download = "bb-submission.md";
-  a.click();
-  URL.revokeObjectURL(a.href);
-});
-
-function renderPreview(rec) {
-  let h = "<h2>Parsed — preview</h2><table><tr><th></th><th>value</th></tr>" +
-    row("model", rec.model) + row("quant", rec.quant || "—") + row("host", rec.host) +
-    row("gpu", rec.gpu || "—") + row("run date", rec.ts) +
-    row("combined decode t/s", fmt(rec.combined.dec50)) +
-    row("TTFT p50 (ms)", fmt(rec.combined.ttft50)) +
-    row("update p99 (ms)", fmt(rec.combined.upd99)) + "</table>";
-  function row(k, v) { return `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`; }
-  $("preview").innerHTML = h;
-}
-
-// ---- list + compare -------------------------------------------------------
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let records = [];   // { issue, rec }
-let sortKey = "ts", sortDir = -1;
-const selected = new Set();
-
-const COLS = [
-  { k: "ts",    label: "date",    get: r => r.rec.ts,          fmt: v => v ? v.slice(0, 10) : "—" },
-  { k: "user",  label: "user",    get: r => r.rec.user },
-  { k: "model", label: "model",   get: r => r.rec.model },
-  { k: "quant", label: "quant",   get: r => r.rec.quant },
-  { k: "gpu",   label: "gpu",     get: r => r.rec.gpu },
-  { k: "dec",   label: "dec t/s", get: r => r.rec.combined.dec50, fmt: v => fmt(v) },
-  { k: "ttft",  label: "TTFT p50", get: r => r.rec.combined.ttft50, fmt: v => fmt(v) },
-  { k: "upd99", label: "upd p99", get: r => r.rec.combined.upd99,  fmt: v => fmt(v) },
-  { k: "tok",   label: "tok/upd", get: r => r.rec.combined.tokupd, fmt: v => fmt(v, 2) },
-  { k: "conc",  label: "peak conc t/s", get: r => Math.max(0, ...(r.rec.conc || []).map(c => c.agg || 0)), fmt: v => v ? fmt(v) : "—" },
-  { k: "pp",    label: "PP t/s", get: r => Math.max(0, ...(r.rec.pre || []).map(c => c.pp50 || 0)), fmt: v => v ? fmt(v, 0) : "—" },
+// ===================== table =====================
+const COLS=[
+  {k:"ts",label:"date",fmt:r=>(r.ts||"").slice(0,10)},
+  {k:"user",label:"user"},
+  {k:"model",label:"model",wrap:true},
+  {k:"quant",label:"quant"},
+  {k:"radVersion",label:"ver"},
+  {k:"cards",label:"cards",num:true},
+  {k:"ramGiB",label:"ram",num:true,fmt:r=>isNum(r.ramGiB)?r.ramGiB+"G":"—"},
+  {k:"gpu",label:"gpu",fmt:r=>shortGpu(r.gpu)},
+  {k:"dec",label:"dec t/s",num:true,fmt:r=>fmt(r.combined&&r.combined.dec50)},
+  {k:"ttft",label:"ttft ms",num:true,fmt:r=>fmt(r.combined&&r.combined.ttft50,0)},
+  {k:"upd99",label:"upd99",num:true,fmt:r=>fmt(r.combined&&r.combined.upd99,0)},
+  {k:"tok",label:"tok/upd",num:true,fmt:r=>fmt(r.combined&&r.combined.tokupd)},
+  {k:"conc",label:"peak t/s",num:true,fmt:r=>fmt(Math.max.apply(null,nums((r.conc||[]).map(c=>c.agg))),0)},
+  {k:"pp",label:"prefill",num:true,fmt:r=>fmt(r.combined&&r.combined.pp50,0)},
 ];
-
-async function loadRecords() {
-  const cacheKey = "bb-cache-" + CFG.repo, TTL = 5 * 60 * 1000;
-  try {
-    const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-    if (cached && Date.now() - cached.t < TTL) return render(cached.items);
-  } catch {}
-  const url = `https://api.github.com/repos/${CFG.repo}/issues?labels=${encodeURIComponent(CFG.label)}&state=all&per_page=100&sort=created&direction=desc`;
-  const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
-  if (!res.ok) throw new Error(res.status === 403 || res.status === 429
-    ? "GitHub API rate limit hit (60 req/h per IP unauthenticated). Wait or pass ?token= *** (read-only, public repo)."
-    : `GitHub API error ${res.status}`);
-  const issues = (await res.json()).filter(i => !i.pull_request);
-  const items = [];
-  for (const i of issues) {
-    const m = i.body && i.body.match(/```json\n([\s\S]*?)\n```/);
-    if (!m) continue;
-    try {
-      const rec = JSON.parse(m[1]);
-      if (rec && rec.v === 1) items.push({ num: i.number, title: i.title, html_url: i.html_url, created: i.created_at, rec });
-    } catch {}
-  }
-  try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), items })); } catch {}
-  return render(items);
+function render(){
+  const thead=$("#tbl thead");
+  thead.innerHTML="<tr>"+COLS.map(c=>'<th data-k="'+c.k+'" class="'+(c.num?"num":"")+'">'+esc(c.label)+(sortKey===c.k?(sortDir>0?" ▲":" ▼"):"")+"</th>").join("")+"<th>cmp</th></tr>";
+  thead.querySelectorAll("th[data-k]").forEach(th=>{ th.onclick=()=>{ const k=th.dataset.k; if(sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=(k==="ts")?-1:1; } sortRecords(); render(); }; });
+  const tb=$("#tbl tbody");
+  tb.innerHTML=filtered.map(r=>{
+    const id=r._id;
+    return "<tr data-id='"+esc(id)+"' class='"+(selected.has(id)?"sel":"")+"'>"+
+      COLS.map(c=>"<td class='"+(c.num?"num ":"")+(c.wrap?"wrap":"")+"'>"+esc(c.fmt?c.fmt(r):(r[c.k]!=null?r[c.k]:""))+"</td>").join("")+
+      "<td><input type='checkbox' data-cmp='"+esc(id)+"' "+(selected.has(id)?"checked":"")+"></td></tr>";
+  }).join("");
+  tb.querySelectorAll("tr").forEach(tr=>{ tr.onclick=e=>{ if(e.target.dataset.cmp) return; toggleDetail(tr.dataset.id); }; });
+  tb.querySelectorAll("input[data-cmp]").forEach(cb=>{ cb.onclick=e=>{ e.stopPropagation(); toggleCmp(cb.dataset.cmp, cb.checked); }; });
+  $("#cnt").textContent=filtered.length+" of "+records.length+" results";
+  $("#btnCmp").disabled = selected.size<2;
 }
 
-function render(items) {
-  records = items;
-  $("listMsg").textContent = records.length ? "" : "No submissions yet — or the label/repo isn't set up. See README.";
-  $("countPill").textContent = records.length + " result" + (records.length === 1 ? "" : "s");
-  drawTable();
+// ===================== detail =====================
+let detailId=null;
+function toggleDetail(id){
+  const d=$("#detail");
+  if(detailId===id){ d.className="detail"; detailId=null; return; }
+  detailId=id;
+  const r=records.find(x=>x._id===id); if(!r) return;
+  d.className="detail open";
+  d.innerHTML=detailHtml(r);
 }
-
-function drawTable() {
-  const cols = [{ k: "sel", label: "", nosort: true }, ...COLS];
-  const sorted = [...records].sort((a, b) => {
-    const c = COLS.find(x => x.k === sortKey); if (!c) return 0;
-    const va = c.get(a), vb = c.get(b);
-    if (va == null && vb == null) return 0;
-    if (va == null) return 1; if (vb == null) return -1;
-    return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb))) * sortDir;
-  });
-  let h = "<tr>" + cols.map(c =>
-    `<th class="${c.nosort ? "nosort" : ""}" data-k="${c.k}">${esc(c.label)}${c.k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
-  for (const r of sorted) {
-    h += `<tr class="main" data-num="${r.num}" style="cursor:pointer">` + cols.map(c => {
-      if (c.k === "sel") return `<td><input type="checkbox" data-num="${r.num}" ${selected.has(r.num) ? "checked" : ""}></td>`;
-      const v = c.get(r);
-      return `<td>${esc(c.fmt ? c.fmt(v) : (v == null || v === "" ? "—" : v))}</td>`;
-    }).join("") + "</tr>";
-    h += `<tr class="detail" data-num="${r.num}" style="display:none"><td colspan="${cols.length}" style="padding:10px 14px"></td></tr>`;
+function detailHtml(r){
+  let h="<div class='panel'><h2>"+esc(r.model||"model")+" <span class='pill'>"+esc(r.quant||"?")+"</span></h2><div class='kv'>";
+  h+=kv("user",r.user); h+=kv("radiance ver",r.radVersion||"—"); h+=kv("cards",r.cards!=null?r.cards:"—"); h+=kv("system RAM",isNum(r.ramGiB)?r.ramGiB+" GiB":"—");
+  h+=kv("gpu",r.gpu||"—"); h+=kv("host",r.host||"—"); h+=kv("run date",(r.ts||"").slice(0,19).replace("T"," ")); h+=kv("betterbench",r.bb||"—");
+  h+=kv("decode t/s",fmt(r.combined&&r.combined.dec50)); h+=kv("prefill t/s",fmt(r.combined&&r.combined.pp50,0)); h+=kv("TTFT p50 ms",fmt(r.combined&&r.combined.ttft50,0)); h+=kv("upd p99 ms",fmt(r.combined&&r.combined.upd99,0));
+  if(r.cfg){ h+=kv("placement",r.cfg.placement||"—"); h+=kv("kv-cache",r.cfg.kvDtype||"—"); h+=kv("max-model-len",r.cfg.maxModelLen||"—"); h+=kv("max-num-seqs",r.cfg.maxNumSeqs||"—"); h+=kv("tp-wire",r.cfg.tpWire||"—"); }
+  h+=kv("notes",r.notes||"—");
+  h+="</div><div class='catgrid'>";
+  for(const c in (r.cats||{})){ const o=r.cats[c];
+    h+="<div class='cat'><h4>"+esc(c)+"</h4><div class='m'><span>decode</span><b>"+fmt(o.dec50)+" t/s</b></div><div class='m'><span>decode IQR</span><b>"+fmt(o.decIQR)+"</b></div><div class='m'><span>TTFT p50/p99</span><b>"+fmt(o.ttft50,0)+" / "+fmt(o.ttft99,0)+" ms</b></div><div class='m'><span>upd p99</span><b>"+fmt(o.upd99,0)+" ms</b></div><div class='m'><span>tokens/upd</span><b>"+fmt(o.tokupd)+"</b></div></div>";
   }
-  const tbl = $("tbl");
-  tbl.innerHTML = h;
-  tbl.querySelectorAll("th:not(.nosort)").forEach(th => th.addEventListener("click", () => {
-    const k = th.dataset.k;
-    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = -1; }
-    drawTable();
-  }));
-  tbl.querySelectorAll("input[type=checkbox]").forEach(cb => cb.addEventListener("change", () => {
-    const n = +cb.dataset.num;
-    if (cb.checked) { selected.add(n); if (selected.size > 3) { selected.delete(cb.checked && n); cb.checked = false; $("listMsg").textContent = "compare up to 3"; } }
-    else selected.delete(n);
-    drawCompare();
-  }));
-  tbl.querySelectorAll("tr.main").forEach(tr => tr.addEventListener("click", e => {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "A") return;
-    toggleDetail(+tr.dataset.num);
-  }));
-  drawCompare();
-}
-
-function toggleDetail(num) {
-  const tbl = $("tbl");
-  const main = tbl.querySelector(`tr.main[data-num="${num}"]`);
-  const det = tbl.querySelector(`tr.detail[data-num="${num}"]`);
-  const td = det.firstElementChild;
-  if (det.style.display !== "none") { td.innerHTML = ""; det.style.display = "none"; return; }
-  const r = records.find(x => x.num === num);
-  td.innerHTML = detailHtml(r);
-  det.style.display = "";
-  det.onclick = e => e.stopPropagation();
-}
-
-function detailHtml(r) {
-  const rec = r.rec;
-  let h = `<div class="small mut">issue <a href="${esc(r.html_url)}" target="_blank" rel="noopener">#${r.num}</a>` +
-    (rec.host ? " · host " + esc(rec.host) : "") + (rec.bb ? " · betterbench " + esc(rec.bb) : "") +
-    (rec.notes ? " · " + esc(rec.notes) : "") + "</div>";
-  h += "<h2>Per-category (single stream)</h2><table><tr><th>cat</th><th>n</th><th>dec t/s med</th><th>±IQR</th><th>CV</th><th>TTFT p50</th><th>update p50</th><th>update p99</th><th>tok/upd</th><th>TTFA p50</th><th>reason %</th><th>no answer</th></tr>";
-  for (const [c, s] of Object.entries(rec.cats)) {
-    h += `<tr><td>${esc(c)}</td><td>${s.n}</td><td>${fmt(s.dec50)}</td><td>${fmt(s.decIQR)}</td><td>${fmt(s.decCV)}%</td><td>${fmt(s.ttft50)}</td><td>${fmt(s.upd50)}</td><td>${fmt(s.upd99)}</td><td>${fmt(s.tokupd, 2)}</td><td>${fmt(s.ttfa50)}</td><td>${s.reason == null ? "—" : s.reason + "%"}</td><td>${s.noAns}</td></tr>`;
+  h+="</div>";
+  if(r.conc&&r.conc.length){
+    h+="<h4>Concurrency sweep</h4><table><thead><tr><th class='num'>level</th><th class='num'>ok/req</th><th class='num'>aggregate t/s</th><th class='num'>TTFT p50</th><th class='num'>TTFT p99</th><th class='num'>decode t/s</th></tr></thead><tbody>";
+    for(const a of r.conc){ h+="<tr><td class='num'>"+esc(a.level)+"</td><td class='num'>"+esc(a.ok)+"/"+esc(a.req)+"</td><td class='num'>"+fmt(a.agg)+"</td><td class='num'>"+fmt(a.ttft50,0)+"</td><td class='num'>"+fmt(a.ttft99,0)+"</td><td class='num'>"+fmt(a.dec)+"</td></tr>"; }
+    h+="</tbody></table>";
   }
-  h += "</table>";
-  if (rec.conc && rec.conc.length) {
-    h += "<h2>Concurrency</h2><table><tr><th>level</th><th>ok/req</th><th>agg t/s</th><th>TTFT p50</th><th>TTFT p99</th><th>per-req dec t/s</th></tr>" +
-      rec.conc.map(c => `<tr><td>${c.level}</td><td>${c.ok}/${c.requests}</td><td>${fmt(c.agg)}</td><td>${fmt(c.ttft50)}</td><td>${fmt(c.ttft99)}</td><td>${fmt(c.dec50)}</td></tr>`).join("") + "</table>";
+  if(r.pre&&r.pre.length){
+    h+="<h4>Prefill sweep</h4><table><thead><tr><th class='num'>depth</th><th class='num'>prompt tok (med)</th><th class='num'>TTFT p50</th><th class='num'>PP t/s low</th><th class='num'>PP t/s med</th><th class='num'>PP t/s high</th></tr></thead><tbody>";
+    for(const p of r.pre){ h+="<tr><td class='num'>"+esc(p.depth)+"</td><td class='num'>"+fmt(p.promptMed,0)+"</td><td class='num'>"+fmt(p.ttft50,0)+"</td><td class='num'>"+fmt(p.pp1,0)+"</td><td class='num'>"+fmt(p.pp50,0)+"</td><td class='num'>"+fmt(p.pp99,0)+"</td></tr>"; }
+    h+="</tbody></table>";
   }
-  if (rec.pre && rec.pre.length) {
-    h += "<h2>Prefill</h2><table><tr><th>depth</th><th>prompt tok (med)</th><th>TTFT p50</th><th>PP t/s med</th></tr>" +
-      rec.pre.map(c => `<tr><td>${c.depth}</td><td>${fmt(c.ptok, 0)}</td><td>${fmt(c.ttft50)}</td><td>${fmt(c.pp50, 0)}</td></tr>`).join("") + "</table>";
-  }
-  if (rec.yaml) h += `<details><summary>Radiance YAML</summary><pre class="yaml">${esc(rec.yaml)}</pre></details>`;
+  if(r.yaml){ h+="<h4>radiance YAML</h4><pre>"+esc(r.yaml)+"</pre>"; }
+  h+="<p class='hint'>commit: <a href='https://github.com/"+CFG.repo+"/blob/"+CFG.branch+"/"+esc(r._id)+"' target='_blank' rel='noopener'>"+esc(r._id)+"</a></p></div>";
   return h;
 }
 
-function drawCompare() {
-  const area = $("compareArea");
-  if (selected.size < 2) { area.innerHTML = selected.size === 1 ? '<p class="small mut">select one more to compare</p>' : ""; return; }
-  const rs = records.filter(r => selected.has(r.num));
-  const rows = [
-    ["user", r => r.rec.user], ["model", r => r.rec.model], ["quant", r => r.rec.quant],
-    ["gpu", r => r.rec.gpu], ["host", r => r.rec.host], ["date", r => (r.rec.ts || "").slice(0, 10)],
-    ["combined dec t/s", r => fmt(r.rec.combined.dec50)],
-    ["TTFT p50 (ms)", r => fmt(r.rec.combined.ttft50)],
-    ["update p99 (ms)", r => fmt(r.rec.combined.upd99)],
-    ["tok/update", r => fmt(r.rec.combined.tokupd, 2)],
-    ["peak conc t/s", r => fmt(Math.max(0, ...(r.rec.conc || []).map(c => c.agg || 0)))],
-    ["PP t/s med", r => fmt(Math.max(0, ...(r.rec.pre || []).map(c => c.pp50 || 0)), 0)],
-    ...Object.keys(rs[0].rec.cats || {}).map(c => [c + " dec t/s", r => fmt((r.rec.cats[c] || {}).dec50)]),
+// ===================== compare =====================
+function toggleCmp(id,on){
+  if(on){ if(selected.size>=3){ alert("Compare up to 3 results."); return; } selected.add(id); }
+  else selected.delete(id);
+  render();
+}
+$("#btnCmp").onclick=drawCompare;
+function drawCompare(){
+  const rs=[...selected].map(id=>records.find(x=>x._id===id)).filter(Boolean);
+  if(rs.length<2){ $("#cmp").innerHTML="<p class='hint'>select 2–3 rows to compare</p>"; return; }
+  const rows=[
+    ["user",r=>r.user],["model",r=>r.model],["quant",r=>r.quant],["ver",r=>r.radVersion],
+    ["cards",r=>r.cards],["ram",r=>isNum(r.ramGiB)?r.ramGiB+"G":"—"],["gpu",r=>shortGpu(r.gpu)],
+    ["decode t/s",r=>fmt(r.combined&&r.combined.dec50)],["TTFT p50 ms",r=>fmt(r.combined&&r.combined.ttft50,0)],
+    ["upd p99 ms",r=>fmt(r.combined&&r.combined.upd99,0)],["tokens/upd",r=>fmt(r.combined&&r.combined.tokupd)],
+    ["prefill t/s",r=>fmt(r.combined&&r.combined.pp50,0)],
   ];
-  let h = '<h2>Compare</h2><div style="overflow-x:auto"><table><tr><th></th>' +
-    rs.map(r => `<th class="nosort"><a href="${esc(r.html_url)}" target="_blank" rel="noopener">${esc(r.rec.model)} · ${esc(r.rec.user)}</a></th>`).join("") + "</tr>";
-  for (const [label, get] of rows)
-    h += `<tr><td>${esc(label)}</td>` + rs.map(r => `<td>${esc(String(get(r) ?? "—"))}</td>`).join("") + "</tr>";
-  area.innerHTML = h + "</table></div>";
+  let h="<table><thead><tr><th></th>"+rs.map(r=>"<th>"+esc(r.model||"?")+"<br><span class='hint'>"+esc(r.user)+"</span></th>").join("")+"</tr></thead><tbody>";
+  for(const pair of rows){ h+="<tr><td><b>"+esc(pair[0])+"</b></td>"+rs.map(r=>"<td>"+esc(pair[1](r)!=null?pair[1](r):"—")+"</td>").join("")+"</tr>"; }
+  h+="</tbody></table>";
+  $("#cmp").innerHTML=h;
 }
 
-loadRecords().catch(e => { $("listMsg").className = "err small"; $("listMsg").textContent = e.message; });
+// ===================== wiring + init =====================
+FILTER_IDS.forEach(sel=>{ const el=$(sel); el.addEventListener("input",applyFilters); el.addEventListener("change",applyFilters); });
+$("#btnReset").onclick=()=>{ FILTER_IDS.forEach(s=>$(s).value=""); applyFilters(); };
+(function init(){
+  $("#repoName").textContent=CFG.repo;
+  updateGhStatus();
+  loadRecords();
+})();
 </script>
 </body>
 </html>

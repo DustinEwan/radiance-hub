@@ -1,38 +1,104 @@
 # radiance-bench-site
 
-Static site (one `index.html`, no build) for sharing Radiance configs + BetterBench
-results. Hosted on GitHub Pages; the "database" is this repo's **GitHub issues** —
-one issue per submission, trusted users, no auth, no tokens, no backend.
+A single static `index.html` (no build, no backend) for sharing **Radiance configs +
+BetterBench results** so others can find and compare them. Hosted on GitHub Pages.
 
-How it works:
+The "database" is a **Git repo**: every submission is one JSON file committed under
+`data/`. The page reads them back through the public GitHub API and renders a
+sortable, filterable table.
 
-- **Submit** — fill the form, pick `results.json` (from `betterbench run`; it lives in
-  `~/.betterbench/runs/<timestamp>-<model>/`). The page computes the same summary
-  aggregates as `betterbench report` (per-category decode/TTFT/update percentiles,
-  combined weighted decode t/s, concurrency + prefill tables) client-side, embeds them
-  plus your Radiance YAML in a JSON block, and opens a pre-filled GitHub issue. You
-  review and post it. Username is remembered in LocalStorage.
-- **Browse** — the page reads issues via the public GitHub API (no key needed for a
-  public repo; 60 req/h per IP, cached 5 min in the browser). Sortable table, click a
-  row for the full breakdown + YAML, checkbox up to 3 rows to compare side by side.
-- The full 700 KB `results.json` doesn't fit in an issue body (64 KB limit), so issues
-  store the summary. Want the raw file too? Drag-drop it onto the issue you just
-  opened as an attachment.
+## Why a personal access token (and not OAuth login)
+
+A static page **cannot** do GitHub OAuth or the device flow. GitHub's token-minting
+endpoints (`github.com/login/oauth/access_token`, `github.com/login/device/code`)
+send **no CORS headers**, so browser JavaScript is blocked from calling them — there
+is no way for a Pages-only site to obtain a token for you.
+
+So instead: **you paste your own token once**, and the page commits *as you* directly
+to `api.github.com` (which *does* allow browser CORS with a Bearer token). The token
+is trusted-user material, kept in your browser, and only ever sent to `api.github.com`.
+
+- By default the token lives in **`sessionStorage`** (gone when the tab closes).
+- Tick **"remember on this device"** to keep it in **`localStorage`** instead.
+- Your GitHub username is cached for convenience; the token never is.
+
+If you'd rather not hand out tokens at all, the alternative is a tiny **Cloudflare
+Worker relay** that holds the commit logic server-side and lets the page post without a
+PAT. Not built here — say the word and it's a 40-line worker.
+
+## How it works
+
+- **Submit** — fill the form, pick your `results.json` (from `betterbench run`; it lives
+  in `~/.betterbench/runs/<timestamp>-<model>/`) and optionally your Radiance YAML. The
+  page computes, client-side, the **same aggregates `betterbench report` prints**
+  (per-category decode / TTFT / update percentiles, tok/update, ±IQR, CV, the weighted
+  combined decode t/s, plus the full concurrency and prefill sweeps), embeds them and
+  your YAML in a JSON record, and **commits it** to `data/<ts>-<user>.json` via the
+  Contents API. No token? Use **Download JSON** and attach the file to a PR/issue instead.
+- **Browse** — the page lists `data/*.json` through `git/trees?recursive=1`, fetches each
+  record (cached in the browser), and renders a **sortable table**. Filter by model,
+  quant, Radiance version, cards (TP), system RAM, GPU, free text, and min decode/prefill
+  t/s. Click a row for the full breakdown + YAML; tick **cmp** on 2–3 rows to compare
+  side by side.
 
 ## Setup (once)
 
-1. Create a GitHub repo (e.g. `radiance-bench`), push this directory.
+1. Create a GitHub repo (e.g. `radiance-bench`), make it **public** (or public-read),
+   and push this directory.
 2. Edit `CFG.repo` at the top of the `<script>` in `index.html` to `owner/name`
-   (or test any time with `?repo=owner/name` in the URL).
-3. Create a label named `bb-result` in the repo (any color). Submissions get tagged
-   with it; the list view filters on it.
-4. Repo **Settings → Pages → Deploy from a branch → main / (root)**.
-5. Open `https://owner.github.io/radiance-bench/`.
+   — or test any time with `?repo=owner/name` (and `?branch=…`) in the URL.
+3. Repo **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
+4. Open `https://owner.github.io/radiance-bench/`.
+
+The first submission creates `data/` automatically. You can pre-create it with a
+`.gitkeep` if you like.
+
+## Make a token
+
+- **Fine-grained** (recommended): <https://github.com/settings/personal-access-tokens/new>
+  → *Repository access:* **Only select repositories** → pick the data repo →
+  *Permissions* → **Contents: Read and write**.
+- **Classic**: <https://github.com/settings/tokens/new> → check **`public_repo`**
+  (public repo) or **`repo`** (private).
+
+Paste it into the page's token box. It is stored only in your browser (see above).
+
+## Record schema (`v: 2`)
+
+Each `data/*.json` record:
+
+```jsonc
+{
+  "v": 2,
+  "user": "octocat", "model": "…", "quant": "IQ4R-V4", "radVersion": "0.3.1",
+  "cards": 2, "ramGiB": 128, "gpu": "…", "gpuVendor": "AMD", "host": "…",
+  "notes": "…", "bb": "0.4.2", "ts": "2026-…",
+  "cfg": { "placement": "all_vram", "kvDtype": "i8", "maxModelLen": 200000,
+           "maxNumSeqs": 8, "tpWire": "wht6", "hostPoolMiB": …, "ngramPlacement": "ram",
+           "hostMib": 40960 },
+  "cats": { "<category>": { "n", "ttft50", "ttft99", "upd50", "upd99", "tokupd",
+                            "dec50", "decIQR", "decCV" } },
+  "combined": { "dec50", "ttft50", "upd99", "tokupd", "pp50", "ppDepth" },
+  "conc":  [ { "level", "ok", "req", "agg", "ttft50", "ttft99", "dec" } ],
+  "pre":   [ { "depth", "pp1", "pp50", "pp99", "ttft50", "promptMed", "n" } ],
+  "yaml": "… radiance YAML text …"
+}
+```
+
+`combined.pp50` is the median prefill t/s at the **smallest tested depth**
+(`combined.ppDepth`); the full per-depth sweep is in `pre`. Bump `v` if you change the
+shape.
 
 ## Notes / limits
 
-- Unauthenticated GitHub API: 60 requests/hour per IP. Fine for casual use; the page
-  caches results 5 minutes. If you ever hit the wall, add a read-only classic token
-  (no scopes) and pass `?token=*** — or move to a real backend.
-- Deleting/closing issues = moderation. Anyone can edit their own issue via GitHub.
-- Record schema is `v: 1` inside the issue's ```json fence — bump `v` if you change it.
+- **Rate limits** — with a token you get 5000 req/h (plenty). Without one, listing still
+  works for a *public* repo via `raw.githubusercontent.com` (60 req/h per IP); the page
+  caches records in the browser.
+- **Trust model** — there is no auth. Anyone with the repo's write access (or a valid
+  token) can commit. Records are trusted user input; don't treat them as verified.
+- **Moderation** — deleting a submission = deleting its `data/*.json` file (a commit).
+  Anyone can edit their own via the GitHub web UI.
+- **Fidelity** — `summarize()` reproduces `betterbench report` numbers exactly:
+  interpolated percentiles, sample-std CV, tok/update = Σcompletion_tokens ÷
+  Σ(update_gaps+1), combined = weighted average over the weighted categories
+  (code .3, reasoning .2, prose .15, json .15, file_edit .1, summarization .1).
