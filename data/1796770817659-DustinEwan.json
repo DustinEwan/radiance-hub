@@ -1,0 +1,209 @@
+{
+ "v": 2,
+ "user": "DustinEwan",
+ "model": "qwen4-35b-a3b-iq4r-v4-df2",
+ "quant": "IQ4R-V4",
+ "radVersion": "2.6.0",
+ "cards": 2,
+ "ramGiB": 59,
+ "gpu": "AMD Radeon AI PRO R9700",
+ "gpuVendor": "amd",
+ "host": "dustin-deeplearning2",
+ "notes": "hf: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4-DFlash2",
+ "bb": "0.6.1",
+ "ts": "2026-12-08T16:53:56-0600",
+ "cfg": {
+  "placement": "all_vram",
+  "kvDtype": "i8",
+  "maxModelLen": 200000,
+  "maxNumSeqs": 8,
+  "tpWire": "wht6",
+  "hostPoolMiB": null,
+  "ngramPlacement": "ram",
+  "hostMib": 40960
+ },
+ "cats": {
+  "chat": {
+   "n": 20,
+   "ttft50": 115.34009652677923,
+   "ttft99": 117.4720542319119,
+   "upd50": 6.712609552778304,
+   "upd99": 8.495631730183959,
+   "tokupd": 2.5256673511293632,
+   "dec50": 378.34250396307993,
+   "decIQR": 99.55120878414476,
+   "decCV": 15.677638987798787
+  },
+  "code": {
+   "n": 20,
+   "ttft50": 113.20591252297163,
+   "ttft99": 119.26901357714087,
+   "upd50": 6.850210018455982,
+   "upd99": 8.538068616762757,
+   "tokupd": 3.2772869763465375,
+   "dec50": 491.0669648404796,
+   "decIQR": 81.05580277032993,
+   "decCV": 13.002445200911547
+  },
+  "file_edit": {
+   "n": 20,
+   "ttft50": 113.61675406806171,
+   "ttft99": 122.12350285612047,
+   "upd50": 7.091244915500283,
+   "upd99": 8.706423453986645,
+   "tokupd": 3.6419232391396035,
+   "dec50": 496.3488862130415,
+   "decIQR": 126.29320243099858,
+   "decCV": 14.55937432605115
+  },
+  "json": {
+   "n": 20,
+   "ttft50": 109.29864598438144,
+   "ttft99": 115.15483922092244,
+   "upd50": 7.616007002070546,
+   "upd99": 8.702848614193499,
+   "tokupd": 4.1159546643417615,
+   "dec50": 565.9375354889426,
+   "decIQR": 102.95663012435648,
+   "decCV": 18.833881267978942
+  },
+  "math": {
+   "n": 20,
+   "ttft50": 102.64025453943759,
+   "ttft99": 109.56590916961432,
+   "upd50": 7.56566203199327,
+   "upd99": 8.623803211376071,
+   "tokupd": 4.367606915377616,
+   "dec50": 622.5178723909928,
+   "decIQR": 107.7594370342448,
+   "decCV": 13.85728852951274
+  },
+  "prose": {
+   "n": 20,
+   "ttft50": 102.94720449019223,
+   "ttft99": 104.58683458855376,
+   "upd50": 6.433852948248386,
+   "upd99": 8.342875819653273,
+   "tokupd": 2.1122970869468536,
+   "dec50": 323.4560396845183,
+   "decIQR": 45.35797303055773,
+   "decCV": 9.69299966341575
+  },
+  "reasoning": {
+   "n": 20,
+   "ttft50": 25.754190515726805,
+   "ttft99": 108.64244607510045,
+   "upd50": 6.5508384723216295,
+   "upd99": 8.426226805895567,
+   "tokupd": 2.46905311778291,
+   "dec50": 388.0056678624999,
+   "decIQR": 141.03228184701533,
+   "decCV": 21.33428572633898
+  },
+  "summarization": {
+   "n": 20,
+   "ttft50": 28.184799943119287,
+   "ttft99": 33.06808902416378,
+   "upd50": 7.179887383244932,
+   "upd99": 8.508047880604863,
+   "tokupd": 3.2902298850574714,
+   "dec50": 481.77215592489017,
+   "decIQR": 56.0448517212111,
+   "decCV": 10.287606728170779
+  }
+ },
+ "combined": {
+  "dec50": 456.14236351445606,
+  "ttft50": 85.12964483234099,
+  "upd99": 8.524971744744105,
+  "tokupd": 3.104449791573542,
+  "pp50": 14894.787502686964,
+  "ppDepth": 2000
+ },
+ "conc": [
+  {
+   "level": 1,
+   "ok": 48,
+   "req": 48,
+   "agg": 407.45731306834597,
+   "ttft50": 99.73198652733117,
+   "ttft99": 110.31507422449067,
+   "dec": 490.4469694222974
+  },
+  {
+   "level": 2,
+   "ok": 48,
+   "req": 48,
+   "agg": 623.7525924173344,
+   "ttft50": 109.27204112522304,
+   "ttft99": 116.98996662860736,
+   "dec": 378.5933907628032
+  },
+  {
+   "level": 4,
+   "ok": 48,
+   "req": 48,
+   "agg": 791.0862330577019,
+   "ttft50": 115.9794854465872,
+   "ttft99": 130.1840967289172,
+   "dec": 243.89444514735777
+  },
+  {
+   "level": 8,
+   "ok": 48,
+   "req": 48,
+   "agg": 964.0786811704511,
+   "ttft50": 142.8641581442207,
+   "ttft99": 152.09874735679477,
+   "dec": 147.73991742091732
+  }
+ ],
+ "pre": [
+  {
+   "depth": 2000,
+   "pp1": 8255.00941790772,
+   "pp50": 14894.787502686964,
+   "pp99": 15211.475639488372,
+   "ttft50": 104.05074513982981,
+   "promptMed": 1539.5,
+   "n": 8
+  },
+  {
+   "depth": 8000,
+   "pp1": 11578.884417750416,
+   "pp50": 11680.292191561422,
+   "pp99": 14190.359540464226,
+   "ttft50": 506.0251106042415,
+   "promptMed": 5915,
+   "n": 8
+  },
+  {
+   "depth": 16000,
+   "pp1": 12710.025355013768,
+   "pp50": 12767.847967789534,
+   "pp99": 14031.990032124711,
+   "ttft50": 922.1822114195675,
+   "promptMed": 11790.5,
+   "n": 8
+  },
+  {
+   "depth": 32000,
+   "pp1": 13268.99612283592,
+   "pp50": 13389.098059705226,
+   "pp99": 14059.623942450484,
+   "ttft50": 1760.8441275078803,
+   "promptMed": 23553.5,
+   "n": 8
+  },
+  {
+   "depth": 64000,
+   "pp1": 13665.808249147347,
+   "pp50": 13701.305946549644,
+   "pp99": 13719.697022175913,
+   "ttft50": 3437.766535091214,
+   "promptMed": 47123,
+   "n": 8
+  }
+ ],
+ "yaml": "# radiance 2.6.0 configuration for the live endpoint: localcoder = Qwen4-35B-A3B, IQ4R-V4 + DFlash2.\n# Container: davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4-DFlash2, 39.86 GiB -- ~20 GiB of IQ4R-V4 weights\n# (GPTQ-calibrated 4-bit trellis experts, 5-bit trellis trunk inputs, rotated int8 elsewhere, the\n# DFlash2 drafter's own linears rotated int8 among them) plus the 19 GiB E4M3 n-gram table the\n# drafter's lookup reads, and the token embedding. Served on 2x R9700 (31.87 GiB usable a card,\n# gfx1201); the Raphael iGPU stays excluded via ROCR_VISIBLE_DEVICES in docker-compose.yml.\n# 2.0.0 removed every server flag: the binary reads one YAML file (`--config`), and a key keeps the\n# old flag's name at the level it belongs to. `rad-yaml <old flags>` prints this translation.\n# Validate without serving: docker run --rm -v $PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro \\\n#     --entrypoint radiance stilldeadcode/radiance:2.6.0 --config /etc/radiance/radiance.yaml --check\n#\n# 2026-12-08: iq8r-rtn (65.62 GiB container, expert_tiered) -> iq4r-v4 + DFlash2, all_vram. Why the\n# old receipt numbers do not carry over:\n#   placement   all_vram: every weight but the n-gram table sits in VRAM -- no host expert pool, no\n#               expert-slab loans, no prefill-stager ring. host-pool-mib is gone from the entry, and\n#               the 2.2.0 busy-prefill-chunk warning (a held-back chunk reads every routed layer's\n#               pooled experts synchronously) cannot fire: there are no pooled experts.\n#   n-gram      ngram-placement ram: a pinned host copy filled at load. vram is refused on this\n#               build (no card kernel gathers an n-gram table) and disk would pace the drafter's\n#               lookup on the drive. RADIANCE_HC_QUANT_E4M3=1 (docker-compose.yml) keeps the pinned\n#               copy in the E4M3 form the container ships instead of a dequantised one.\n#   embedding   embedding-placement vram: on the card (485 MiB a rank), which is where a gatherable\n#               table wants to be on a host that just took the 19.07 GiB n-gram copy.\n#   kv          kv-cache-dtype i8: K and V int8, one scale each per token and head. 5.66 KiB a\n#               token a card on this container -- the iq8r receipts measured ~8.0 (2.0.0: 5.85 GiB\n#               / 786544 tokens; 2.2.0: 4.96 / 660356); its KV group set differs from this one's.\n#   ctx/seqs    max-model-len 200000, max-num-seqs 8 (the repo card's serving profile): the pool\n#               backs 100% of the worst case, 8 sequences all at 200000 = 8.0 full-length sessions,\n#               so the envelope, not VRAM, caps concurrency.\n#   dropped     temp/top-p/top-k: unset, they resolve from the container's generation config.\n#               expert-stats went with draft-depth-load (default off, its only consumer);\n#               prefill-interleave, preempt-wait-ms, checkpoint-interval and checkpoint-slots are\n#               back on their defaults -- slots auto: 80 x 65.24 MiB = 5.10 GiB pinned, 10 a\n#               sequence (geometric-backoff keeps 9 for a 200000-token session at the 2048-token\n#               interval, plus one for a running turn).\n#\n# First boot on 2.6.0 + iq4r-v4-df2 (2026-12-08), the lines that matter:\n#   load           one pass over the container, 20.76 GiB read in 3.7 s (6.1 GB/s) for 2 ranks; the\n#                  n-gram table's pinned copy took 19.07 GiB in 4.0 s, made once and shared by both\n#                  ranks (rank 1 copied 2 B); 20.76 + 19.07 = the container's 39.86 GiB\n#   weights/rank   static shard 3.04 GiB + the whole expert plane resident (7.62 GiB, 30% of the\n#                  25.02 GiB elastic split; more would do nothing) = 10.66 GiB vram_weights;\n#                  activation arena up to 2.88 GiB, its rest lent to the expert slab while steps\n#                  are small\n#   kv             9.19 GiB a card -- 1600092 tokens, 8.0 sessions at 200000, 5.66 KiB a token at\n#                  i8; 501.18 MiB of that is per-sequence state, and nothing is lent: it is all the\n#                  cache's\n#   kv tiers       16.00 GiB host tier = 370255 entries = 1481020 tokens, 45.31 KiB a 4-token entry\n#                  (the iq8r build: 58.91 KiB, 284812 entries, 1139248 tokens). The drafter's\n#                  windowed kv_draft group is not cached, and a prefix hit ends 2048 tokens before\n#                  the prompt's end so the drafter's window is recomputed\n#   pinned         40.48 GiB by this process, no WARN memory-low: the booked pools (16.00 GiB tier\n#                  + 5.10 GiB snapshots + ~0.19 GiB staging rings) sit under the 40960 cap and the\n#                  n-gram copy rides on top of that accounting; the host has 59.2 GiB usable\n#   cards          settled at 8.64 GiB free a card against the 263.41 MiB kept (the 120 MiB\n#                  gpu-headroom + 143.41 MiB for step staging and first-use builds). The 8.64 GiB\n#                  is all_vram's fixed split -- neither pool can address it (the `unusable` line)\n#   draft          DFlash coupled LIVE, 7 positions; depth adaptive 1..7, the chain runs while its\n#                  confidence >= 0.650, decided 1 round behind, 1 round always run; a row with no\n#                  law drafts 3\n#   warn           only the expected tp-wire LOSSY notice: steps of at most 63 rows are exact\n#                  (single-sequence decode, and a decode step until sequences x (1 + speculative\n#                  depth) passes); prefill and a busy decode step are lossy. busy-prefill-chunk\n#                  1088 drew only the informational scheduler line -- the 2.2.0 pooled-experts\n#                  warning cannot fire under all_vram, as predicted\n\nserver:\n  host: 0.0.0.0\n  port: 8080\n  log: info\n\ncards: all\n\nmemory:\n  # Pinned host RAM at load: the n-gram table's pinned copy (19.07 GiB E4M3, made once, shared by\n  # both ranks), the 16.00 GiB prefix tier, and 80 x 65.24 MiB linear-state snapshots (5.10 GiB).\n  # Receipt: pinned by this process 40.48 GiB, no WARN memory-low -- the booked pools (tier +\n  # snapshots + ~0.19 GiB staging rings) sit under the cap and the n-gram copy rides on top of\n  # that accounting. The host has 59.2 GiB usable (60665 MiB), so the cap never starves the load.\n  host-mib: 40960\n  # leave the system room while the pools are pinned (default, stated so the arithmetic is explicit)\n  host-headroom-mib: 4096\n  gpu-headroom-mib: 120\n\nmodels:\n  localcoder:\n    model: /root/models/Qwen4-35B-A3B-Radiance-IQ4R-v4/qwen4-35b-a3b-iq4r-v4-df2.rad\n    tp: 2\n    max-model-len: 200000            # repo card's serving profile; envelope 8 x 200000 = 1.6M tokens\n    kv-cache-dtype: i8               # int8 K and V, a scale each per token and head; 5.66 KiB a token a card on this container\n\n    max-num-seqs: 8\n    placement: all_vram              # everything but the n-gram table resident in VRAM\n    embedding-placement: vram        # token embedding on the card\n    ngram-placement: ram             # pinned host copy filled at load (no card kernel gathers an n-gram table)\n\n    max-num-batched-tokens: 8192     # max tokens one prefill step processes\n    prefill-span: 2                  # a lone prefill may carry 2 checkpoint intervals in one step\n    prefill-span-pass: step          # each routed MoE runs once over the whole spanned step's rows (needs span > 1)\n    prefill-span-min: 0              # span every lone prefill, no minimum length\n    prefill-span-first: on           # the span may start at the first token\n    busy-prefill-chunk: 1088         # a prefill chunk sharing a step holds to 1088 tokens so decode rows and new requests keep their room; explicit, so decode latency does not hinge on what auto estimates\n\n    tp-wire: wht6                    # all-reduce messages >= tp-wire-min-kb carry a rotated 6-bit payload (lossy wire, 2 ranks); steps of at most 63 rows stay exact\n    tp-wire-min-kb: 256\n\n    prefix-cache-mib: 16384          # 16 GiB host tier for finished conversations' KV: 370255 entries = 1481020 tokens at 45.31 KiB a 4-token entry (receipt; the iq8r build held 284812 entries)\n    prefix-cache-ttl: 0              # no age eviction: entries stay until the memory is wanted\n    prefix-resume: nearest           # a follow-up turn resumes from the closest saved snapshot -> fast follow-ups\n\n    # DFlash2 block drafter (dflash.* in the container; there is no mtp. head in it): fixed window of\n    # 7 (the drafter's block is a power of two; the repo card measured 7 faster than 3), verified as\n    # one traversal, coupling on (traversal requires it), adaptive depth: the chain stops inside the\n    # step once its confidence falls under draft-depth-stop -- 0.65 cuts sooner than the 0.85\n    # default. draft-window stays at its fixed default: adaptive depth refuses an adaptive window\n    # (both choose the depth).\n    num-speculative-tokens: 7\n    draft-verify: traversal\n    draft-coupling: on\n    draft-depth: adaptive\n    draft-depth-stop: 0.65\n"
+}
