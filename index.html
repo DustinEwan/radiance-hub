@@ -152,7 +152,7 @@
 // ===================== config =====================
 const Q = new URLSearchParams(location.search);
 const CFG = {
-  repo: Q.get("repo") || "OWNER/REPO",
+  repo: Q.get("repo") || "DustinEwan/radiance-hub",
   branch: Q.get("branch") || "main",
   dataDir: "data",
 };
@@ -586,7 +586,7 @@ $("#btnReset").onclick=()=>{ FILTER_IDS.forEach(s=>$(s).value=""); applyFilters(
 function refreshPatLinks(){
   const owner=(CFG.repo||"").split("/")[0]||"";
   const real=owner&&owner.toUpperCase()!=="OWNER";
-  const desc="radiance-bench-site: submit Radiance × BetterBench results"+(real?" to "+CFG.repo:"");
+  const desc="radiance-hub: submit Radiance × BetterBench results"+(real?" to "+CFG.repo:"");
   const fg=new URLSearchParams({name:"radiance-bench submit",description:desc,expires_in:"90",contents:"write"});
   if(real) fg.set("target_name",owner);
   const cl=new URLSearchParams({scopes:"public_repo",description:desc});
