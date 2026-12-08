@@ -88,8 +88,11 @@ RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --v
 [`agent-instructions.md`](agent-instructions.md) (also linked in the page header)
 installs the **radiance-bench** agent skill for any harness: detect a running Radiance
 server, resolve its active config + Hugging Face model page, collect the system stats
-the hub records, benchmark with BetterBench **in total silence**, and submit via
-`bb-submit.js`.
+the hub records, and confirm with the user. The agent then **hands the benchmark off**
+— it generates a ready-to-run script (`betterbench run` + `bb-submit.js`, all values
+baked in) that the user runs in their own terminal, outside the harness — and on
+return verifies the result and reports the committed URL. The agent never runs the
+benchmark itself, so nothing can interfere with the run.
 
 ## Make a token
 
