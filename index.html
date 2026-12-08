@@ -420,7 +420,7 @@ async function loadRecords(){
     buildFilterOptions();
     applyFilters();
   }catch(e){
-    $("#cnt").textContent="load failed: "+e.message+" (set repo via ?repo=OWNER/REPO)";
+    $("#cnt").textContent="load failed: "+e.message+" (set repo via ?repo=owner/name)";
   }
 }
 
