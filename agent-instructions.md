@@ -26,14 +26,10 @@ Or install manually — copy the SKILL.md below into your harness's skill locati
 
 - A running Radiance server (docker container or bare process)
 - `betterbench` on `PATH`
-- **Submission path — pick one:**
-  - **Relay (community default — no access needed):** a relay worker (`worker/` in the
-    repo) holds the commit token. Submit with `--via <worker-url>` (or `RBB_WORKER_URL`):
-    no GitHub token, no collaborator invite, no repo access. Ask the user for the relay
-    URL if you don't know it; see `worker/README.md`.
-  - **Direct:** `gh` CLI authenticated (`gh auth status`) or `GITHUB_TOKEN` — requires
-    write access to the repo (collaborator). `bb-submit.js` takes the token from
-    `gh auth token` automatically.
+- **`gh` CLI, authenticated (`gh auth status`)** — `bb-submit.js --pr` takes the token
+  from `gh auth token` automatically. With `--pr` the submitter needs NO repo write
+  access: bb-submit forks, pushes the record, and opens a PR that auto-merges when the
+  `validate-record` check passes. (Direct commits still work with repo write access.)
 - node ≥ 18
 - The radiance-hub repo cloned somewhere (it contains `bb-submit.js`):
   `git clone https://github.com/DustinEwan/radiance-hub`
@@ -144,7 +140,7 @@ argument parsing). Write it to `/tmp/radiance-bench-<label>.sh`:
     betterbench run --endpoint "$ENDPOINT" --model "$MODEL" --name "$LABEL" --out "$OUT"
 
     echo "== submit =="
-    node "$BB_SUBMIT" "$OUT" --yaml "$YAML" --ram "$RAM" --version "$VERSION" \
+    node "$BB_SUBMIT" "$OUT" --yaml "$YAML" --pr --ram "$RAM" --version "$VERSION" \
       --cards "$CARDS" --gpu "$GPU" --notes "hf: $HF_URL" --repo "$REPO"
 
     echo "== done =="
@@ -158,7 +154,8 @@ Then:
 
            bash /tmp/radiance-bench-<label>.sh
 
-       It runs the benchmark, submits to the hub, and prints the committed URL.
+       It runs the benchmark, submits to the hub (fork PR, auto-merge), and prints
+       the PR URL.
        Tell me when it's done — or paste the output.
 
 3. **End your turn.** Do not run betterbench, do not background it, do not poll,
@@ -173,9 +170,9 @@ Script notes:
 - Omit the `--notes` line entirely if the user declined the HF link.
 - `set -euo pipefail`: if the benchmark fails, nothing is submitted; the results stay
   local for a retry.
-- **Relay:** if `RBB_WORKER_URL` is set (or the user gives you a worker URL), add
-  `--via "$RBB_WORKER_URL"` and `--user <github-login>` to the bb-submit line —
-  submission then needs no GitHub token at all. See `worker/README.md`.
+- **`--pr`** is the default submission path: forks the repo, opens a PR, arms auto-merge;
+  merges when the `validate-record` check passes. No repo write access needed.
+  First-time contributors: a maintainer approves the workflow run once.
 
 ## 7 · On return — verify and report
 
@@ -184,25 +181,16 @@ When the user says it's done (or pastes the script output):
 1. Verify the results file exists at the script's `--out` path. Sanity-check with
    `betterbench report <results.json>` — the model and endpoint should match the
    confirmed config.
-2. If the script printed a committed URL → confirm it and report it.
+2. If the script printed a PR URL (or committed URL) → confirm it and report it.
 3. If the results exist but submission failed or was skipped → submit yourself now
-   (the benchmark is over; running tools is safe again), with the same values. Via
-   the relay if one is configured (`RBB_WORKER_URL` set, or a worker URL from the user —
-   no token needed; `--user` carries the attribution):
+   (the benchmark is over; running tools is safe again), with the same values:
 
-       node <clone>/bb-submit.js <results.json> --yaml <config.yaml> --user <github-login> \
-         --ram <GiB> --version <v> --cards <n> --gpu <gpu> --notes "hf: <url>" \
-         --via "$RBB_WORKER_URL"
+       node <clone>/bb-submit.js <results.json> --yaml <config.yaml> --pr \
+         --ram <GiB> --version <v> --cards <n> --gpu <gpu> --notes "hf: <url>"
 
-   Otherwise direct (needs repo write access; token via `gh auth token`, add
-   `--remember` to persist):
-
-       node <clone>/bb-submit.js <results.json> --yaml <config.yaml> --ram <GiB> \
-         --version <v> --cards <n> --gpu <gpu> --notes "hf: <url>" \
-         --repo DustinEwan/radiance-hub
-
-   Report the committed URL it prints. On failure show the error and suggest
-   `--dry-run` to inspect the record locally.
+   `--pr` forks, pushes, and opens an auto-merging PR (token via `gh auth token`;
+   no repo write access needed). Report the PR URL it prints. On failure show the
+   error and suggest `--dry-run` to inspect the record locally.
 4. If the user ran the script on a different machine → ask them to paste the script
    output or copy `results.json` back here; submit from whichever machine has the
    token and the clone.

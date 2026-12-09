@@ -121,7 +121,6 @@
     <div class="row">
       <div><label>GPU</label><input type="text" id="fGpu" placeholder="auto from results"></div>
       <div style="flex:2"><label>Notes</label><input type="text" id="fNotes" placeholder="anything useful"></div>
-      <div><label>Relay URL <span class="hint">(optional — no token needed)</span></label><input type="text" id="fWorker" placeholder="https://….workers.dev"></div>
     </div>
     <div class="toolbar" style="margin-top:12px">
       <button id="btnSubmit" disabled>Commit to repo</button>
@@ -167,7 +166,6 @@ const CFG = {
   repo: Q.get("repo") || "DustinEwan/radiance-hub",
   branch: Q.get("branch") || "main",
   dataDir: "data",
-  worker: Q.get("worker") || "",
 };
 const TOKEN_KEY = "bb_gh_token";
 const USER_KEY  = "bb_gh_user";
@@ -377,30 +375,21 @@ function buildRecord(){
   };
 }
 
-if($("#fWorker")) $("#fWorker").value = CFG.worker || "";
 $("#btnSubmit").onclick = submit;
 async function submit(){
   if(!parsed){ setMsg("#submitMsg","Parse files first","err"); return; }
+  if(!getToken()){ setMsg("#submitMsg","Connect GitHub first (or use Download JSON)","err"); return; }
   const rec=buildRecord();
-  const worker=(( $("#fWorker")||{} ).value||"").trim()||CFG.worker;
-  setMsg("#submitMsg", worker?"Submitting via relay…":"Committing…","");
+  const fname = CFG.dataDir + "/" + Date.now() + "-" + rec.user.replace(/[^a-zA-Z0-9_-]/g,"") + ".json";
+  setMsg("#submitMsg","Committing…","");
   try{
-    if(worker){
-      const r=await fetch(worker.replace(/\/+$/,"")+"/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
-      const j=await r.json().catch(()=>null);
-      if(!r.ok||!j||!j.ok) throw new Error((j&&(j.error||j.message))||("HTTP "+r.status));
-      setMsg("#submitMsg","Submitted ✓ "+(j.url||"")+" reloading…","ok");
-    }else{
-      if(!getToken()){ setMsg("#submitMsg","Connect GitHub first (or set a Relay URL / use Download JSON)","err"); return; }
-      const fname = CFG.dataDir + "/" + Date.now() + "-" + rec.user.replace(/[^a-zA-Z0-9_-]/g,"") + ".json";
-      await ghFetch("/repos/"+CFG.repo+"/contents/"+fname, {
-        method:"PUT", headers:{ "Content-Type":"application/json" },
-        body: JSON.stringify({ message:"bb: "+rec.user+" "+(rec.model||"model")+" ("+(rec.quant||"?")+")", content:b64utf8(JSON.stringify(rec,null,1)), branch:CFG.branch }),
-      });
-      setMsg("#submitMsg","Committed ✓ reloading…","ok");
-    }
+    await ghFetch("/repos/"+CFG.repo+"/contents/"+fname, {
+      method:"PUT", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ message:"bb: "+rec.user+" "+(rec.model||"model")+" ("+(rec.quant||"?")+")", content:b64utf8(JSON.stringify(rec,null,1)), branch:CFG.branch }),
+    });
+    setMsg("#submitMsg","Committed ✓ reloading…","ok");
     selected.clear(); await loadRecords(); render();
-  }catch(e){ setMsg("#submitMsg","Submit failed: "+e.message,"err"); }
+  }catch(e){ setMsg("#submitMsg","Commit failed: "+e.message,"err"); }
 }
 
 $("#btnDl").onclick = () => {

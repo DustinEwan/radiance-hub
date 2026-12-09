@@ -102,7 +102,8 @@ Usage:
 
 Options:
   --yaml <path>        Radiance YAML config (autofills model/quant/cards/...)
-  --repo <owner/name>  data repo (or env RBB_REPO); required unless --dry-run
+  --repo <owner/name>  data repo (or env RBB_REPO); default DustinEwan/radiance-hub
+                       for --pr; required otherwise unless --dry-run
   --branch <name>      target branch (default: main)
   --data-dir <dir>     data directory in the repo (default: data)
   --model <name>       override model name (else from --yaml)
@@ -116,8 +117,9 @@ Options:
   --token <pat>        GitHub token (else GITHUB_TOKEN/GH_TOKEN, saved file,
                        'gh auth token', or interactive prompt)
   --remember           save resolved token to ~/.config/radiance-bench/token (0600)
-  --via <url>          submit through a relay worker — no GitHub token or repo
-                       access needed (or env RBB_WORKER_URL); see worker/README.md
+  --pr                 submit as a fork PR — auto-merges (squash) when the
+                       validate-record check passes. Needs your own gh auth;
+                       NO repo write access / collaborator invite required
   --dry-run            build the record and write it to --out, don't commit
   --out <path>         dry-run output file (default: record.json)
   --list-runs          list local betterbench runs and exit
@@ -201,6 +203,17 @@ async function ghFetch(token, p, opts = {}){
   return res.json();
 }
 
+async function gql(token, query, variables){
+  const res = await fetch("https://api.github.com/graphql", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j || j.errors) throw new Error(((j && j.errors && j.errors[0] && j.errors[0].message) || ("HTTP " + res.status)));
+  return j.data;
+}
+
 const fmt = (x, d = 1) => isNum(x) ? (+x).toFixed(d) : "—";
 
 function printPreview(rec, rpath){
@@ -235,13 +248,11 @@ async function main(){
   const summary = summarize(json);
 
   // --- auth / identity ---
-  const via = (typeof opt.via === "string" ? opt.via : null) || process.env.RBB_WORKER_URL || "";
   const token = await resolveToken(opt);
   let user = typeof opt.user === "string" ? opt.user : null;
   if (token && !user) { try { const u = await ghFetch(token, "/user"); user = u.login; } catch (_) { user = null; } }
   user = user || "anon";
-  if (!token && !opt["dry-run"] && !via) console.error("bb-submit: warning — no token; cannot commit directly (use --dry-run, --via <worker-url>, or GITHUB_TOKEN / gh auth login)");
-  if (via && user === "anon") console.error("bb-submit: warning — relay submission attributed to 'anon'; pass --user <login>");
+  if (!token && !opt["dry-run"]) console.error("bb-submit: warning — no token; cannot submit (use --dry-run, gh auth login, or GITHUB_TOKEN)");
   if (opt.remember && token) {
     try { fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true }); fs.writeFileSync(TOKEN_FILE, token, { mode: 0o600 }); console.error("token saved to " + TOKEN_FILE); }
     catch (e) { console.error("bb-submit: could not save token: " + e.message); }
@@ -276,29 +287,58 @@ async function main(){
     return;
   }
 
-  // --- commit: relay worker (--via), or direct GitHub API (mirrors the site) ---
-  if (via) {
-    const endpoint = via.replace(/\/+$/, "") + "/submit";
-    let res, j = null;
-    try {
-      res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
-      j = await res.json().catch(() => null);
-    } catch (e) { die("relay request failed: " + e.message); }
-    if (!res.ok || !j || !j.ok) die("relay rejected the record: " + ((j && (j.error || j.message)) || ("HTTP " + res.status)));
-    console.log("\ncommitted ✓  " + (j.url || endpoint));
-    return;
-  }
-  const repo = (typeof opt.repo === "string" ? opt.repo : null) || process.env.RBB_REPO || "";
-  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) die("--repo owner/name (or env RBB_REPO) is required to commit — or use --dry-run");
+  // --- submit: fork PR (--pr, auto-merge) or direct commit (needs repo write) ---
+  const repo = (typeof opt.repo === "string" ? opt.repo : null) || process.env.RBB_REPO || (opt.pr ? "DustinEwan/radiance-hub" : "");
+  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) die("--repo owner/name (or env RBB_REPO) is required — or use --dry-run");
   if (!token) die("no GitHub token: set GITHUB_TOKEN/GH_TOKEN, use --token, or 'gh auth login'");
   const branch = (typeof opt.branch === "string" ? opt.branch : null) || "main";
   const dataDir = (typeof opt["data-dir"] === "string" ? opt["data-dir"] : null) || "data";
-  const fname = dataDir + "/" + Date.now() + "-" + user.replace(/[^a-zA-Z0-9_-]/g, "") + ".json";
-  const body = JSON.stringify({
-    message: "bb: " + user + " " + (rec.model || "model") + " (" + (rec.quant || "?") + ")",
-    content: Buffer.from(JSON.stringify(rec, null, 1), "utf8").toString("base64"),
-    branch,
-  });
+  const stamp = Date.now();
+  const userSan = user.replace(/[^a-zA-Z0-9_-]/g, "");
+  const fname = dataDir + "/" + stamp + "-" + userSan + ".json";
+  const title = "bb: " + user + " " + (rec.model || "model") + " (" + (rec.quant || "?") + ")";
+  const recB64 = Buffer.from(JSON.stringify(rec, null, 1), "utf8").toString("base64");
+
+  if (opt.pr) {
+    // fork → branch → push record → PR → arm auto-merge. Uses only the
+    // submitter's own account (fork + PR on a public repo) — no repo write.
+    const [upOwner, upName] = repo.split("/");
+    const me = await ghFetch(token, "/user");
+    const forkFull = me.login + "/" + upName;
+    const probeFork = async () => {
+      try { const r = await fetch("https://api.github.com/repos/" + forkFull, { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } }); return r.ok; }
+      catch (_) { return false; }
+    };
+    let forkOk = await probeFork();
+    if (!forkOk) {
+      console.error("forking " + repo + " → " + forkFull + " …");
+      await ghFetch(token, "/repos/" + repo + "/forks", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      for (let i = 0; i < 30 && !forkOk; i++) { // forking is async; poll up to 30s
+        await new Promise(r => setTimeout(r, 1000));
+        forkOk = await probeFork();
+      }
+      if (!forkOk) die("fork " + forkFull + " not ready after 30s — fork it manually, then re-run");
+    }
+    const mainRef = await ghFetch(token, "/repos/" + repo + "/git/refs/heads/" + branch);
+    const prBranch = "bb/" + stamp + "-" + userSan;
+    await ghFetch(token, "/repos/" + forkFull + "/git/refs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "refs/heads/" + prBranch, sha: mainRef.object.sha }) });
+    await ghFetch(token, "/repos/" + forkFull + "/contents/" + fname, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: title, content: recB64, branch: prBranch }) });
+    const prBody = "Benchmark submission via `bb-submit --pr`.\n\nRecord: `" + fname + "` — "
+      + fmt(rec.combined.dec50) + " t/s decode (weighted), " + fmt(rec.combined.ttft50, 0) + " ms TTFT p50.\n\n"
+      + "Merges automatically (squash) when the `validate-record` check passes.";
+    const pr = await ghFetch(token, "/repos/" + repo + "/pulls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, head: me.login + ":" + prBranch, base: branch, body: prBody }) });
+    try {
+      const q = await gql(token, "query($o:String!,$n:String!,$i:Int!){repository(owner:$o,name:$n){pullRequest(number:$i){id}}}", { o: upOwner, n: upName, i: pr.number });
+      await gql(token, "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}", { id: q.repository.pullRequest.id });
+      console.log("\nPR opened ✓  " + pr.html_url + "\nauto-merge armed (squash) — merges when validate-record passes");
+    } catch (e) {
+      console.log("\nPR opened ✓  " + pr.html_url + "\nnote: could not arm auto-merge (" + e.message + ") — click Enable auto-merge on the PR");
+    }
+    return;
+  }
+
+  // direct commit (needs repo write access)
+  const body = JSON.stringify({ message: title, content: recB64, branch });
   const res = await ghFetch(token, "/repos/" + repo + "/contents/" + fname, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
   const url = (res && res.content && res.content.html_url) || ("https://github.com/" + repo + "/blob/" + branch + "/" + fname);
   console.log("\ncommitted ✓  " + url);

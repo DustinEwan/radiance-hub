@@ -1,0 +1,62 @@
+name: validate-record
+# Validates benchmark-submission PRs. A PR auto-merges (native GitHub
+# auto-merge) iff this check passes. Rules — "properly formatted" means:
+#   * exactly ONE file changed, matching data/<digits>-<user>.json
+#   * <= 2 MB, valid JSON, hub record schema v2 (user/model/combined/cats/ts)
+#   * the user in the filename matches the user inside the record
+# Nothing from the PR is ever checked out or executed — the record is only
+# fetched and JSON.parsed, so untrusted content cannot run here. (And because
+# a PR may touch exactly one data file, a PR can never smuggle in a modified
+# copy of this workflow.)
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-record:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate submission record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          node <<'EOF'
+          const api = (p) => fetch("https://api.github.com" + p, {
+            headers: { Authorization: "Bearer " + process.env.GH_TOKEN,
+                       Accept: "application/vnd.github+json" },
+          }).then(async r => { if (!r.ok) throw new Error("GET " + p + " -> " + r.status); return r.json(); });
+          const fail = (m) => { console.error("::error::" + m); process.exit(1); };
+
+          (async () => {
+            const pr = await api(`/repos/${process.env.REPO}/pulls/${process.env.PR_NUMBER}`);
+            if (pr.head && pr.head.repo && pr.head.repo.full_name === pr.base.repo.full_name)
+              console.log("note: same-repo PR");
+            const files = await api(`/repos/${process.env.REPO}/pulls/${process.env.PR_NUMBER}/files?per_page=100`);
+            if (files.length !== 1) fail(`expected exactly 1 changed file, got ${files.length} — submissions touch one data/*.json only`);
+            const f = files[0];
+            const m = /^data\/(\d+)-([A-Za-z0-9_-]+)\.json$/.exec(f.filename || "");
+            if (!m) fail(`file "${f.filename}" does not match data/<timestamp>-<user>.json`);
+            if ((f.status || "added") !== "added") fail(`file must be newly added, got status "${f.status}"`);
+            if (f.size > 2 * 1024 * 1024) fail(`record too large: ${f.size} bytes (max 2 MiB)`);
+
+            const raw = await fetch(f.raw_url);
+            if (!raw.ok) fail(`cannot fetch record content: HTTP ${raw.status}`);
+            const text = await raw.text();
+            let rec;
+            try { rec = JSON.parse(text); } catch (e) { fail("record is not valid JSON: " + e.message); }
+            if (rec.v !== 2) fail(`record v must be 2, got ${JSON.stringify(rec.v)}`);
+            for (const k of ["user", "model", "combined", "cats", "ts"])
+              if (rec[k] == null || rec[k] === "") fail(`record.${k} missing`);
+            if (typeof rec.combined !== "object" || typeof rec.cats !== "object") fail("record.combined / record.cats must be objects");
+            const fileUser = m[2];
+            const recUser = String(rec.user).replace(/[^a-zA-Z0-9_-]/g, "");
+            if (fileUser !== recUser) fail(`filename user "${fileUser}" != record user "${recUser}"`);
+
+            console.log(`record OK: ${rec.model} (${rec.quant || "?"}) by ${rec.user} — ${f.filename}`);
+          })().catch(e => fail(e.message));
+          EOF
