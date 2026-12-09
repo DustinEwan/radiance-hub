@@ -22,10 +22,11 @@ is trusted-user material, kept in your browser, and only ever sent to `api.githu
 - Tick **"remember on this device"** to keep it in **`localStorage`** instead.
 - Your GitHub username is cached for convenience; the token never is.
 
-Or skip tokens entirely: **submit a PR** — `bb-submit.js --pr` forks the repo,
-pushes your record, and opens a PR that **auto-merges** when the `validate-record`
-check passes. No repo write access, no collaborator invite, no shared secret —
-GitHub itself does the merging.
+Or skip tokens entirely: **the CLI submits a PR by default** — `bb-submit.js` forks
+the repo, pushes your record, and opens a PR that **auto-merges** when the
+`validate-record` check passes. No repo write access, no collaborator invite, no
+shared secret — GitHub itself does the merging. (`--direct` commits straight to the
+repo if you have write access.)
 
 ## How it works
 
@@ -35,9 +36,9 @@ GitHub itself does the merging.
   (per-category decode / TTFT / update percentiles, tok/update, ±IQR, CV, the weighted
   combined decode t/s, plus the full concurrency and prefill sweeps), embeds them and
   your YAML in a JSON record, and **commits it** to `data/<ts>-<user>.json` via the
-  Contents API. No write access? Use `bb-submit.js --pr` instead: it opens a PR that
-  auto-merges once the `validate-record` check passes. No token at all? Use
-  **Download JSON** and attach the file to a PR/issue instead.
+  Contents API. The CLI instead opens a PR by default (`bb-submit.js`): it forks,
+  pushes, and auto-merges once the `validate-record` check passes. No token at all?
+  Use **Download JSON** and attach the file to a PR/issue instead.
 - **Browse** — the page lists `data/*.json` through `git/trees?recursive=1`, fetches each
   record (cached in the browser), and renders a **sortable table**. Filter by model,
   quant, Radiance version, cards (TP), system RAM, GPU, free text, and min decode/prefill
@@ -66,8 +67,8 @@ Zero dependencies, node ≥ 18.
 # latest run + config → commit to owner/repo
 RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --version 0.4.2
 
-# via fork PR — auto-merges when the validate-record check passes; no repo access needed
-./bb-submit.js results.json --yaml radiance.yaml --pr
+# default: fork PR — auto-merges when the validate-record check passes; no repo access needed
+./bb-submit.js results.json --yaml radiance.yaml
 
 # explicit file, preview only (no token/repo needed)
 ./bb-submit.js ~/.betterbench/runs/20261122-091114-localcoder/results.json --dry-run
@@ -76,9 +77,10 @@ RBB_REPO=owner/name ./bb-submit.js --yaml ~/radiance-flashnext/radiance.yaml --v
 ./bb-submit.js --list-runs
 ```
 
-- **`--pr`**: fork → push record → open PR → arm auto-merge. Merges (squash) when the
-  `validate-record` check passes. Needs only your own `gh auth` — no repo write access.
-  First-timers: a maintainer approves the workflow run once.
+- **PR flow (default)**: fork → push record → open PR → arm auto-merge. Merges (squash)
+  when the `validate-record` check passes. Needs only your own `gh auth` — no repo write
+  access. First-timers: a maintainer approves the workflow run once.
+- **`--direct`**: commit straight to the repo — needs repo write access. Maintainers only.
 - **Token** resolution order: `--token` → `GITHUB_TOKEN`/`GH_TOKEN` →
   `~/.config/radiance-bench/token` (saved with `--remember`, mode 0600) →
   `gh auth token` → interactive prompt.

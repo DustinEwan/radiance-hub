@@ -102,8 +102,8 @@ Usage:
 
 Options:
   --yaml <path>        Radiance YAML config (autofills model/quant/cards/...)
-  --repo <owner/name>  data repo (or env RBB_REPO); default DustinEwan/radiance-hub
-                       for --pr; required otherwise unless --dry-run
+  --repo <owner/name>  data repo (or env RBB_REPO); default DustinEwan/radiance-hub;
+                       required with --direct unless --dry-run
   --branch <name>      target branch (default: main)
   --data-dir <dir>     data directory in the repo (default: data)
   --model <name>       override model name (else from --yaml)
@@ -117,9 +117,10 @@ Options:
   --token <pat>        GitHub token (else GITHUB_TOKEN/GH_TOKEN, saved file,
                        'gh auth token', or interactive prompt)
   --remember           save resolved token to ~/.config/radiance-bench/token (0600)
-  --pr                 submit as a fork PR — auto-merges (squash) when the
-                       validate-record check passes. Needs your own gh auth;
+  --pr                 (default) submit as a fork PR — auto-merges (squash) when the
+                       validate-record check passes. Needs only your own gh auth;
                        NO repo write access / collaborator invite required
+  --direct             commit straight to the repo instead — needs repo write access
   --dry-run            build the record and write it to --out, don't commit
   --out <path>         dry-run output file (default: record.json)
   --list-runs          list local betterbench runs and exit
@@ -287,8 +288,8 @@ async function main(){
     return;
   }
 
-  // --- submit: fork PR (--pr, auto-merge) or direct commit (needs repo write) ---
-  const repo = (typeof opt.repo === "string" ? opt.repo : null) || process.env.RBB_REPO || (opt.pr ? "DustinEwan/radiance-hub" : "");
+  // --- submit: fork PR (default, auto-merge) or --direct commit (needs repo write) ---
+  const repo = (typeof opt.repo === "string" ? opt.repo : null) || process.env.RBB_REPO || (opt.direct ? "" : "DustinEwan/radiance-hub");
   if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) die("--repo owner/name (or env RBB_REPO) is required — or use --dry-run");
   if (!token) die("no GitHub token: set GITHUB_TOKEN/GH_TOKEN, use --token, or 'gh auth login'");
   const branch = (typeof opt.branch === "string" ? opt.branch : null) || "main";
@@ -299,7 +300,7 @@ async function main(){
   const title = "bb: " + user + " " + (rec.model || "model") + " (" + (rec.quant || "?") + ")";
   const recB64 = Buffer.from(JSON.stringify(rec, null, 1), "utf8").toString("base64");
 
-  if (opt.pr) {
+  if (!opt.direct) {
     // fork → branch → push record → PR → arm auto-merge. Uses only the
     // submitter's own account (fork + PR on a public repo) — no repo write.
     const [upOwner, upName] = repo.split("/");
@@ -323,7 +324,7 @@ async function main(){
     const prBranch = "bb/" + stamp + "-" + userSan;
     await ghFetch(token, "/repos/" + forkFull + "/git/refs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: "refs/heads/" + prBranch, sha: mainRef.object.sha }) });
     await ghFetch(token, "/repos/" + forkFull + "/contents/" + fname, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: title, content: recB64, branch: prBranch }) });
-    const prBody = "Benchmark submission via `bb-submit --pr`.\n\nRecord: `" + fname + "` — "
+    const prBody = "Benchmark submission via `bb-submit`.\n\nRecord: `" + fname + "` — "
       + fmt(rec.combined.dec50) + " t/s decode (weighted), " + fmt(rec.combined.ttft50, 0) + " ms TTFT p50.\n\n"
       + "Merges automatically (squash) when the `validate-record` check passes.";
     const pr = await ghFetch(token, "/repos/" + repo + "/pulls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, head: me.login + ":" + prBranch, base: branch, body: prBody }) });
