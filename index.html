@@ -64,6 +64,15 @@
   .copybox{display:flex;gap:10px;align-items:center}
   .copybox pre{flex:1;margin:0;white-space:pre-wrap;word-break:break-word;max-height:none}
   .copybox button{flex:0 0 auto}
+details.backup{border:1px solid var(--line);border-radius:8px;margin-bottom:20px;background:var(--panel)}
+details.backup>summary{cursor:pointer;padding:12px 16px;font-size:14px;list-style:none}
+details.backup>summary::-webkit-details-marker{display:none}
+details.backup>summary:before{content:"▸ ";color:var(--dim)}
+details.backup[open]>summary:before{content:"▾ "}
+details.backup>summary:hover{color:var(--acc)}
+details.backup[open]>summary{border-bottom:1px solid var(--line)}
+details.backup .panel{border:none;background:transparent;border-radius:0;margin-bottom:0}
+details.backup .panel+.panel{border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -85,6 +94,36 @@
     </div>
   </div>
 
+  <div class="panel">
+    <h2>Browse &amp; compare</h2>
+    <div class="filters">
+      <div class="full"><label>Search</label><input type="text" id="fltSearch" placeholder="model, quant, user, gpu, host, version, notes…"></div>
+      <div><label>Model</label><select id="fltModel"><option value="">all</option></select></div>
+      <div><label>Quant</label><select id="fltQuant"><option value="">all</option></select></div>
+      <div><label>Radiance ver.</label><select id="fltVer"><option value="">all</option></select></div>
+      <div><label>Cards</label><select id="fltCards"><option value="">all</option></select></div>
+      <div><label>System RAM</label><select id="fltRam"><option value="">all</option></select></div>
+      <div><label>GPU</label><select id="fltGpu"><option value="">all</option></select></div>
+      <div><label>Min decode t/s</label><input type="number" id="fltMinDec" placeholder="0"></div>
+      <div><label>Min prefill t/s</label><input type="number" id="fltMinPP" placeholder="0"></div>
+    </div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="btnReset" class="ghost">Reset filters</button>
+      <span class="spacer"></span>
+      <span class="hint" id="cnt">loading…</span>
+    </div>
+    <div class="tblwrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    <div id="detail" class="detail"></div>
+    <div class="toolbar" style="margin-top:12px">
+      <span class="hint">click a row to expand · tick <b>cmp</b> to compare (up to 3)</span>
+      <span class="spacer"></span>
+      <button id="btnCmp" class="ghost" disabled>Compare selected</button>
+    </div>
+    <div id="cmp" class="cmpwrap"></div>
+  </div>
+
+  <details class="backup" id="manualBackup">
+  <summary>Manual upload — backup path <span class="hint">(no agent needed: connect GitHub, paste files)</span></summary>
   <div class="panel" id="connectPanel">
     <h2>1 · Connect GitHub</h2>
     <p class="hint">Commits go into the data repo as you, with <b>your own</b> GitHub token — stored only in this browser. <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=radiance-hub+submit+token" target="_blank" rel="noopener">Make a token</a> (pre-filled) → <b>Generate token</b> → copy → paste below.</p>
@@ -129,33 +168,7 @@
     </div>
   </div>
 
-  <div class="panel">
-    <h2>3 · Browse &amp; compare</h2>
-    <div class="filters">
-      <div class="full"><label>Search</label><input type="text" id="fltSearch" placeholder="model, quant, user, gpu, host, version, notes…"></div>
-      <div><label>Model</label><select id="fltModel"><option value="">all</option></select></div>
-      <div><label>Quant</label><select id="fltQuant"><option value="">all</option></select></div>
-      <div><label>Radiance ver.</label><select id="fltVer"><option value="">all</option></select></div>
-      <div><label>Cards</label><select id="fltCards"><option value="">all</option></select></div>
-      <div><label>System RAM</label><select id="fltRam"><option value="">all</option></select></div>
-      <div><label>GPU</label><select id="fltGpu"><option value="">all</option></select></div>
-      <div><label>Min decode t/s</label><input type="number" id="fltMinDec" placeholder="0"></div>
-      <div><label>Min prefill t/s</label><input type="number" id="fltMinPP" placeholder="0"></div>
-    </div>
-    <div class="toolbar" style="margin-top:12px">
-      <button id="btnReset" class="ghost">Reset filters</button>
-      <span class="spacer"></span>
-      <span class="hint" id="cnt">loading…</span>
-    </div>
-    <div class="tblwrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
-    <div id="detail" class="detail"></div>
-    <div class="toolbar" style="margin-top:12px">
-      <span class="hint">click a row to expand · tick <b>cmp</b> to compare (up to 3)</span>
-      <span class="spacer"></span>
-      <button id="btnCmp" class="ghost" disabled>Compare selected</button>
-    </div>
-    <div id="cmp" class="cmpwrap"></div>
-  </div>
+  </details>
 
 </main>
 <script>
